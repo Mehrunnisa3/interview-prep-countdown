@@ -84,12 +84,19 @@
   const NOW_MINUTES = 10 * 60;
   const base = { company: "Fieldstone", role: "Senior PM" };
 
-  // Each case: a name, the form values, and what we expect.
-  //   expectDays:    the task ids on each day, days separated by " | ".
-  //                  Checked automatically. null = not checked.
-  //   expectOptions: for same-day cases, which options fit. Checked automatically.
+  // Each case: a name, the form values, and what we expect. Checked automatically:
+  //   expectDays:    the task ids on each day, days separated by " | ". null = not checked.
+  //   expectOptions: for same-day cases, which options fit.
   //   expectError:   the field that should show an error (no plan is made).
-  //   expect:        a description to check by eye.
+  //   expectText:    phrases that must appear in the plan. Each event is written
+  //                  as "10:00 am–10:05 am Title — how", so a phrase can include times.
+  //   expectNoText:  phrases that must NOT appear in the plan.
+  //   expectIcs:     { events: how many events, contains: [phrases] } in the .ics
+  //                  file (after unfolding long lines).
+  //   expectFileName: the .ics file name.
+  //   nowMinutes:    a different "now" for this case (default 10:00 am).
+  // Not checked automatically:
+  //   expect:        a description to read.
   // The expected clock times are the same in every zone: that's the point.
   const CASES = [
     // ── Same-day mode (SPEC 2.7) ──
@@ -98,6 +105,17 @@
       input: { ...base, interviewDate: TODAY, interviewTime: "14:00", sameDayMinutes: "30" },
       expectOptions: "15 ✓ · 30 ✓ · 60 ✓",
       expectDays: "keywords oneStory sayIntro oneQuestion techCheck checklist interview",
+      expectText: [
+        "10:00 am–10:05 am Pick 5–7 keywords from the posting",
+        "10:23 am–10:28 am Tech check",
+        "1:45 pm–2:00 pm Before your interview",
+        "Nervous? That's normal. Take three slow breaths and think of it as excitement.",
+      ],
+      expectIcs: {
+        events: 3,
+        contains: ["SUMMARY:Quick prep before your interview",
+                   "10:00 am  Pick 5–7 keywords from the posting (5 min)\\n10:05 am  Prepare one STAR story (10 min)"],
+      },
       expect: "Steps from 10:00 am, back to back: 5, 10, 5, 3, 5 minutes (ends 10:28 am). " +
               "Checklist 1:45–2:00 pm, with the new 'Nervous? That's normal…' sentence. Interview 2:00 pm. " +
               "The .ics has ONE prep event (10:00–10:28) listing the steps, plus the checklist and the interview.",
@@ -107,8 +125,22 @@
       input: { ...base, interviewDate: TODAY, interviewTime: "14:00", sameDayMinutes: "60" },
       expectOptions: "15 ✓ · 30 ✓ · 60 ✓",
       expectDays: "keywords twoStories companyResearch practiseAnswers questionsTech checklist interview",
+      expectText: [
+        "10:35 am–10:50 am Practise 2–3 answers out loud — \"Tell me about yourself\" plus your two stories. " +
+          "Record yourself and listen back once.",
+      ],
       expect: "Steps 5, 20, 10, 15, 10 minutes from 10:00 am (ends 11:00 am). 'Practise 2–3 answers' says " +
               "'Record yourself and listen back once.'",
+    },
+    {
+      name: "Same day at 10:02, nothing chosen (rounding and default)",
+      nowMinutes: 10 * 60 + 2,
+      input: { ...base, interviewDate: TODAY, interviewTime: "14:00" },
+      expectOptions: "15 ✓ · 30 ✓ · 60 ✓",
+      expectDays: "keywords oneStory sayIntro oneQuestion techCheck checklist interview",
+      expectText: ["10:05 am–10:10 am Pick 5–7 keywords from the posting", "10:28 am–10:33 am Tech check"],
+      expect: "'Now' is 10:02 am, so the steps start at 10:05 am (rounded up to 5 minutes). No option was chosen, " +
+              "so the default 30-minute list is used.",
     },
     {
       name: "Same day, interview at 10:30, user asked for 30 minutes",
@@ -164,6 +196,7 @@
       name: "3 days left, 1 hour a day (stories first)",
       input: { ...base, interviewDate: addDays(TODAY, 3), prepMinutes: "60" },
       expectDays: "confirm stories research | intro questions | dayBefore | checklist interview",
+      expectText: ["6:05 pm–6:30 pm Write 5–6 career stories in STAR form", "6:30 pm–6:55 pm Research Fieldstone"],
       expect: "Room for 4: the four priority-1 tasks, stories BEFORE research. Day 1: Confirm 6:00–6:05, " +
               "stories 6:05–6:30, research 6:30–6:55. Day 2: 6:00–6:30 and 6:30–7:00. Stories title says '5–6'.",
     },
@@ -171,6 +204,7 @@
       name: "3 days left, 2 hours a day (3 tasks a day)",
       input: { ...base, interviewDate: addDays(TODAY, 3), prepMinutes: "120" },
       expectDays: "confirm stories research intro | questions dread mock | dayBefore | checklist interview",
+      expectText: ["6:05 pm–6:40 pm Write 6–8 career stories in STAR form"],
       expect: "Room for 6: priority 1 plus 'question you dread' and 'mock' (ranks 5 and 6). Days are full, so no " +
               "extra practice. Day 1: Confirm 5 min, then three 35-minute tasks. Day 2: three 40-minute tasks. Stories '6–8'.",
     },
@@ -180,15 +214,43 @@
       name: "4 days left, 15 min a day (short tasks)",
       input: { ...base, interviewDate: addDays(TODAY, 4), prepMinutes: "15" },
       expectDays: "confirm combinedResearch | combinedStories | dread | dayBefore | checklist interview",
+      expectText: [
+        "6:05 pm–6:15 pm Research Fieldstone and prepare 3 questions to ask — " +
+          "Skim the posting for 3 things the role rewards; write 2 questions from them.",
+        "Prepare a short answer to the question you dread — Write 2–3 honest sentences that end on what you learned.",
+      ],
+      expectNoText: ["Find 3 things the", "Say it out loud twice."],   // the long "how" versions
       expect: "Room for 3: priority 1 paired (research first: more than 3 days left), plus 'question you dread'. " +
               "Every 'how' is the SHORT version. Day 1: Confirm 6:00–6:05, task 6:05–6:15. Day before 15 min.",
+    },
+    {
+      name: "10 days left, 15 min a day (2–3 stories)",
+      input: { ...base, interviewDate: addDays(TODAY, 10), prepMinutes: "15" },
+      expectDays: "confirm research | product | stories | intro | lookup | questions | dread | mock | practise | " +
+                  "dayBefore | checklist interview",
+      expectText: [
+        "Write 2–3 career stories in STAR form — Bullet points are enough",
+        "Research Fieldstone and the Senior PM posting — Skim the posting and pick 3 things the role rewards.",
+        "Practise out loud — Say one story out loud. Record yourself and listen back once.",
+      ],
+      expect: "9 prep days, one short task each, so the stories task has its own day and its title says '2–3'. " +
+              "The spare day is 'Practise out loud' (short version).",
     },
     {
       name: "7 days left, 45 min a day (default)",
       input: { ...base, interviewDate: addDays(TODAY, 7) },
       expectDays: "confirm research | stories | intro | questions | dread | mock | dayBefore | checklist interview",
+      expectText: ["Write 3–4 career stories in STAR form"],
       expect: "Room for 6 of 8 tasks: 'Use the product' and 'Look up your interviewers' are dropped (lowest ranks). " +
               "Stories title says '3–4'. Mock interviews: 1.",
+    },
+    {
+      name: "8 days left, 45 min a day (Look up kept, product dropped)",
+      input: { ...base, interviewDate: addDays(TODAY, 8) },
+      expectDays: "confirm research | stories | intro | lookup | questions | dread | mock | dayBefore | checklist interview",
+      expectNoText: ["Use Fieldstone's product"],
+      expect: "Room for 7 of 8 tasks. 'Look up your interviewers' (rank 7) is kept and 'Use the product' (rank 8) " +
+              "is dropped. Look up is on day 4, 3 days after Confirm.",
     },
     {
       name: "7 days left, 1 hour a day (2 tasks a day)",
@@ -205,15 +267,29 @@
       },
       expectDays: "confirm research practise | product refine | stories practise | intro refine | lookup practise | " +
                   "questions refine | dread practise | mock refine | type practise | dayBefore | checklist interview",
+      expectText: [
+        "10:30 am–10:35 am Confirm who you're meeting",
+        "10:35 am–11:30 am Research Smith, Jones & Co and the Data Engineer posting",
+        "7:30 am–8:30 am Use Smith, Jones & Co's product",
+        "Write 6–8 career stories in STAR form",
+        "Technical practice — Do 2 practice problems typical for Data Engineer",
+      ],
       expect: "One task a day, plus extra practice from the rotation. No 'Another mock interview': it may only come " +
-              "after the main mock (day 8), and day 8's turn falls on 'Refine'. Mock interviews: 1. Prep at 7:30 am; " +
-              "day 1: Confirm 7:30–7:35, then 55 + 55 minutes. Company shown with its comma.",
+              "after the main mock (day 8), and day 8's turn falls on 'Refine'. Mock interviews: 1. " +
+              "Day 1 is today and 7:30 am has already passed, so it starts 30 minutes from 'now': Confirm " +
+              "10:30–10:35, then 55 + 55 minutes. From day 2, prep starts at 7:30 am (two 60-minute tasks). " +
+              "Company shown with its comma.",
     },
     {
       name: "20 days left (plan starts later, spare days)",
       input: { ...base, interviewDate: addDays(TODAY, 20) },
       expectDays: "confirm research | product | stories | intro | lookup | questions | dread | mock | " +
                   "practise | mock2 | practise | refine | practise | dayBefore | checklist interview",
+      expectText: [
+        "Practise out loud — Say \"Tell me about yourself\" and 2–3 of your stories out loud. " +
+          "Record yourself and listen back once.",
+        "Refine your stories — Re-read your stories",
+      ],
       expect: "Note: 'Your plan starts on Sunday 22 November…'. All 8 tasks, then the spare-day rotation: " +
               "Practise, Another mock, Practise, Refine, Practise. Mock interviews: 2. 'Practise out loud' says " +
               "'Record yourself and listen back once.'",
@@ -227,6 +303,11 @@
         role: "Head of Product – Payments 🚀",
       },
       expectDays: "confirm combinedStories | combinedResearch | dayBefore | checklist interview",
+      expectText: ["Research Café \"Zürich\"; Müller, Ltd \\ 東京 and prepare 3 questions to ask"],
+      expectIcs: {
+        contains: ["SUMMARY:Research Café \"Zürich\"\\; Müller\\, Ltd \\\\ 東京 and prepare 3 questions to ask"],
+      },
+      expectFileName: "prep-cafe-zurich-muller-ltd-" + addDays(TODAY, 3) + ".ics",
       expect: "Page shows the name exactly as typed. In the .ics text: every , ; and \\ has a \\ in front; " +
               "long lines are split, with the next piece starting with one space. " +
               "File name: prep-cafe-zurich-muller-ltd-" + addDays(TODAY, 3) + ".ics",
@@ -273,6 +354,23 @@
 
   // "15 ✓ · 30 ✗ · 60 ✗"
   const optionsText = (options) => options.map((o) => `${o.minutes} ${o.fits ? "✓" : "✗"}`).join(" · ");
+
+  // The whole plan as text, one event per line: "10:00 am–10:05 am Title — how".
+  // expectText phrases are searched for in this.
+  const planText = (plan) => plan.days.flatMap((day) => day.items.map((item) =>
+    `${formatMinutes(item.startMinutes)}–${formatMinutes(item.startMinutes + item.minutes)} ${item.title} — ${item.how}`
+  )).join("\n");
+
+  // A .ics file with its folded lines joined back together.
+  const unfold = (ics) => ics.replace(/\r\n /g, "");
+
+  // Every .ics line must be at most 75 bytes, and folded pieces start with a space.
+  function icsLinesOk(ics) {
+    const utf8 = new TextEncoder();
+    const lines = ics.split("\r\n").filter((line) => line !== "");
+    const tooLong = lines.find((line) => utf8.encode(line).length > 75);
+    return tooLong ? `too long: "${tooLong.slice(0, 30)}…"` : "";
+  }
 
   // Each prep day must fit inside the daily length, with no overlapping tasks.
   function fitsDailyLength(plan) {
@@ -332,10 +430,13 @@
       const checks = el("ul", "checks");
       section.append(checks);
 
+      // Some cases use a different "now" (e.g. 10:02 am to test rounding).
+      const caseNow = testCase.nowMinutes ? zonedDateTime(TODAY, testCase.nowMinutes, timeZone) : now;
+
       try {
         // Cases that should be refused with an error.
         if (testCase.expectError) {
-          const errors = validate(testCase.input, now, timeZone);
+          const errors = validate(testCase.input, caseNow, timeZone);
           check(checks, "Error under " + testCase.expectError, Boolean(errors[testCase.expectError]),
             errors[testCase.expectError] || "no error was given");
           container.append(section);
@@ -343,12 +444,36 @@
         }
 
         if (testCase.expectOptions) {
-          const actual = optionsText(sameDayOptions(testCase.input.interviewTime, now, timeZone));
+          const actual = optionsText(sameDayOptions(testCase.input.interviewTime, caseNow, timeZone));
           check(checks, "Same-day options", actual === testCase.expectOptions,
             actual === testCase.expectOptions ? actual : `got "${actual}", expected "${testCase.expectOptions}"`);
         }
 
-        const plan = buildPlan(testCase.input, now, timeZone);
+        const plan = buildPlan(testCase.input, caseNow, timeZone);
+        const text = planText(plan);
+        const ics = buildIcs(plan);
+
+        for (const phrase of testCase.expectText || []) {
+          check(checks, "Plan contains", text.includes(phrase), `"${phrase}"`);
+        }
+        for (const phrase of testCase.expectNoText || []) {
+          check(checks, "Plan does not contain", !text.includes(phrase), `"${phrase}"`);
+        }
+        if (testCase.expectIcs) {
+          const events = ics.split("BEGIN:VEVENT").length - 1;
+          if (testCase.expectIcs.events !== undefined) {
+            check(checks, "Events in the .ics file", events === testCase.expectIcs.events,
+              `${events} (expected ${testCase.expectIcs.events})`);
+          }
+          for (const phrase of testCase.expectIcs.contains || []) {
+            check(checks, ".ics contains", unfold(ics).includes(phrase), `"${phrase}"`);
+          }
+        }
+        if (testCase.expectFileName) {
+          check(checks, "File name", icsFileName(plan) === testCase.expectFileName, icsFileName(plan));
+        }
+        const lineProblem = icsLinesOk(ics);
+        check(checks, ".ics lines are at most 75 bytes", !lineProblem, lineProblem);
 
         if (testCase.expectDays) {
           const actual = idsOf(plan);
@@ -417,7 +542,7 @@
 
         const details = el("details");
         details.append(el("summary", null, "Show .ics text"));
-        details.append(el("pre", null, buildIcs(plan)));
+        details.append(el("pre", null, ics));
         section.append(details);
       } catch (error) {
         failed++;

@@ -397,3 +397,14 @@ byId("download-button").addEventListener("click", () => {
 
 // "Change details": back to the form. The values are still filled in.
 byId("change-button").addEventListener("click", () => showScreen("form"));
+
+
+// ─── 7. Self-test ──────────────────────────────────────────────────────────
+// Opening index.html?check loads form-check.js, which fills in this form,
+// presses the buttons and shows ✓/✗ results at the top of the page.
+// Normal visitors never see it.
+if (new URLSearchParams(location.search).has("check")) {
+  const script = document.createElement("script");
+  script.src = "form-check.js";
+  document.body.append(script);
+}
