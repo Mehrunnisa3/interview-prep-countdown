@@ -33,6 +33,10 @@
     !$("prep-field").hidden && $("sameday-field").hidden);
   check("Length options include 2 hours",
     [...$("prepMinutes").options].some((o) => o.value === "120"));
+  const labelOf = (id) => document.querySelector(`label[for="${id}"]`).textContent.trim();
+  check("Daily prep labels ask 'What time of day?' and 'How long can you prepare each day?'",
+    labelOf("prepTime") === "What time of day?" && labelOf("prepMinutes") === "How long can you prepare each day?",
+    `"${labelOf("prepTime")}" / "${labelOf("prepMinutes")}"`);
 
   // 2. Empty form: three errors, no plan.
   submit();
@@ -67,11 +71,19 @@
       radio(30).getAttribute("aria-describedby") === "sameday-reason-30");
 
     submit();
-    const items = [...document.querySelectorAll(".item")];
+    // A "take a break" line appears only if the gap before the checklist is
+    // 5 minutes or more, which depends on the exact minute this runs.
+    const items = [...document.querySelectorAll(".item:not(.item--break)")];
+    const breakLine = document.querySelector(".item-break");
     check("Same-day plan is shown", !$("plan-screen").hidden, $("plan-heading").textContent);
     check("Heading ends 'Interview today'", $("plan-heading").textContent.endsWith("Interview today"));
     check("Plan has the 4 steps of the 15-minute list, the checklist and the interview",
       items.length === 6, `${items.length} items`);
+    check("Break line, if shown, says when you're done and until when",
+      !breakLine || /^You're done preparing at .+\. Take a break until .+\.$/.test(breakLine.textContent),
+      breakLine ? breakLine.textContent : "no gap of 5+ minutes this time");
+    check("Checklist matches the 15-minute list (\"about me\", not stories)",
+      items.some((i) => (i.querySelector(".item-how") || {}).textContent?.includes("say your \"about me\" once")));
     check("Steps show 'start time · minutes'",
       /· 1 min$/.test(items[0].querySelector(".item-time").textContent),
       items[0].querySelector(".item-time").textContent);
@@ -104,10 +116,13 @@
   set("prepMinutes", "120");
   check("Later date: Daily prep time is back", !$("prep-field").hidden && $("sameday-field").hidden);
   submit();
-  const firstCard = document.querySelector(".day");
+  // 4 prep days × up to 3 tasks: all 8 tasks, 2 extra-practice tasks, Confirm,
+  // the day before, the checklist and the interview = 14. (Counted over the
+  // whole plan, because in the evening some of today's tasks move to tomorrow.)
+  const allItems = document.querySelectorAll(".item").length;
   check("5-day plan is shown", !$("plan-screen").hidden, $("plan-heading").textContent);
-  check("Day 1 has Confirm plus 3 tasks (2 hours a day)",
-    firstCard && firstCard.querySelectorAll(".item").length === 4);
+  check("2 hours a day: all 8 tasks, 2 extra practice, Confirm, day before, checklist, interview",
+    allItems === 14, `${allItems} items`);
   check("Add to calendar is the main button", $("download-button").classList.contains("primary"));
 
   // 6. Change details keeps what was typed.

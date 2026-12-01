@@ -13,6 +13,9 @@ const DAY_BEFORE_MAX_MINUTES = 30; // the day-before event is never longer than 
 const SAME_DAY_OPTIONS = [15, 30, 60];
 const SAME_DAY_DEFAULT = 30;
 const SAME_DAY_BUFFER = 10;        // same-day prep must end this many minutes before the interview
+const MIN_BREAK_MINUTES = 5;       // same day: shorter gaps than this don't get a "take a break" line
+const LATEST_END = 22 * 60 + 30;   // a late start today never runs past 10:30 pm (SPEC 2.6)
+const STORY_TASK_IDS = ["stories", "combinedStories"];   // get double time on their day (SPEC 2.3)
 const DEFAULTS = {
   interviewTime: "09:00",
   interviewType: "",               // "" = General (no type-specific task)
@@ -21,13 +24,23 @@ const DEFAULTS = {
 };
 
 // Daily time budget (SPEC 2.3). "from" is the smallest daily length in
-// minutes for that row; the last row that fits wins.
+// minutes for that row; the last row that fits wins. storyCount is the
+// fewest stories the plan prepares, used by the "Before your interview" checklist.
 const TIERS = [
-  { from: 0,   maxTasks: 1, stories: "2–3", short: true,  extraPractice: false },
-  { from: 30,  maxTasks: 1, stories: "3–4", short: false, extraPractice: false },
-  { from: 60,  maxTasks: 2, stories: "5–6", short: false, extraPractice: false },
-  { from: 120, maxTasks: 3, stories: "6–8", short: false, extraPractice: true },
+  { from: 0,   maxTasks: 1, stories: "2–3", storyCount: 2, short: true,  extraPractice: false },
+  { from: 30,  maxTasks: 1, stories: "3–4", storyCount: 3, short: false, extraPractice: false },
+  { from: 60,  maxTasks: 2, stories: "5–6", storyCount: 5, short: false, extraPractice: false },
+  { from: 120, maxTasks: 3, stories: "6–8", storyCount: 6, short: false, extraPractice: true },
 ];
+
+// How the checklist's review line matches the number of stories prepared.
+function reviewFor(storyCount) {
+  const review = TASK_TEXT.checklist.review;
+  if (storyCount >= 3) return review.three;
+  if (storyCount === 2) return review.two;
+  if (storyCount === 1) return review.one;
+  return review.none;
+}
 
 function tierFor(dailyMinutes) {
   return TIERS.filter((tier) => dailyMinutes >= tier.from).pop();
@@ -339,8 +352,18 @@ function makeRotation(days) {
   };
 }
 
+// "Confirm who you're meeting" is always in a multi-day plan, so "Look up
+// your interviewers" must be too (SPEC 2.4). If it wasn't chosen as its own
+// task, the questions task takes it on: "Look up your interviewers on
+// LinkedIn, then prepare 3 questions". (When the tasks are paired, the
+// combined research task already includes it.)
+function keepLookupInPlan(kept) {
+  if (kept.some((t) => t.id === "lookup")) return kept;
+  return kept.map((t) => (t.id === "questions" ? { ...t, ...t.withLookup } : t));
+}
+
 function fitTasks(tasks, prepDays, tier) {
-  const kept = chooseTasks(tasks, prepDays * tier.maxTasks);
+  const kept = keepLookupInPlan(chooseTasks(tasks, prepDays * tier.maxTasks));
   const days = spreadOverDays(kept, prepDays, tier.maxTasks);
   keepLookupAfterConfirm(days, tier.maxTasks);
 
@@ -370,7 +393,9 @@ function fitTasks(tasks, prepDays, tier) {
 // }
 // Each event (item) looks like:
 //   { id, kind, title, how, date, startMinutes, minutes, reminderMinutes }
-// kind is "prep", "step" (same-day), "checklist" or "interview".
+// plus moved: true if a late start pushed it to the next day (SPEC 2.6).
+// kind is "prep", "step" (same-day), "break" (same-day gap, screen only),
+// "checklist" or "interview".
 // startMinutes is the clock time in plan.timeZone, as minutes after midnight
 // (1080 = 6:00 pm).
 
@@ -399,13 +424,18 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
   const interviewStart = timeToMinutes(form.interviewTime);
   const tier = tierFor(form.prepMinutes);
 
+  // What the "Before your interview" checklist asks the user to review. It
+  // matches how many stories the plan prepared (SPEC 2.2); set below.
+  let review = reviewFor(tier.storyCount);
+
   // Swap the placeholders for the real values. We pass a function rather
   // than a plain string because in a plain replacement string, "$&" and
   // similar have special meanings, which would break a name like "Ca$&h".
   const fill = (text) => text
     .replaceAll("{company}", () => form.company)
     .replaceAll("{role}", () => form.role)
-    .replaceAll("{stories}", () => tier.stories);
+    .replaceAll("{stories}", () => tier.stories)
+    .replaceAll("{review}", () => review);
 
   // Make one calendar event from a TASK_TEXT entry. Short days use the
   // short "how" when there is one (SPEC 2.3).
@@ -418,13 +448,21 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
   });
 
   // One prep-style day. Its tasks share `length` minutes, back to back,
-  // starting at the daily prep time. "Confirm who you're meeting" takes a
-  // fixed 5 minutes first; the rest share what's left, rounded down to
-  // whole 5 minutes. If the day is today and the prep time has already
-  // passed, it starts 30 minutes from now instead (rounded up to 5 minutes).
+  // starting at the daily prep time (SPEC 2.3):
+  //  - "Confirm who you're meeting" takes a fixed 5 minutes first.
+  //  - The rest share what's left, but a stories task counts double, so it
+  //    gets about twice the time of the others. Each is rounded down to
+  //    whole 5 minutes. (2 hours: Confirm 5, stories 55, others 25 each.)
+  // If the day is today and the prep time has already passed, it starts 30
+  // minutes from now instead, rounded up to 5 minutes, and is marked "late"
+  // so anything after 10:30 pm can be moved (see below).
   const prepDay = (date, texts, kind = "prep", length = form.prepMinutes) => {
     let start = prepStart;
-    if (date === today && start <= nowMinutes) start = roundUpTo5(nowMinutes + 30);
+    let late = false;
+    if (date === today && start <= nowMinutes) {
+      start = roundUpTo5(nowMinutes + 30);
+      late = true;
+    }
 
     const items = [];
     let remaining = length;
@@ -435,9 +473,49 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
       remaining -= CONFIRM_MINUTES;
       rest = rest.slice(1);
     }
-    const share = Math.max(5, Math.floor(remaining / rest.length / 5) * 5);
-    rest.forEach((text, i) => items.push(makeItem("prep", text, date, start + i * share, share, 15)));
-    return { date, kind, items };
+    const weights = rest.map((text) => (STORY_TASK_IDS.includes(text.id) ? 2 : 1));
+    const unit = remaining / weights.reduce((sum, w) => sum + w, 0);
+    rest.forEach((text, i) => {
+      const minutes = Math.max(5, Math.floor((unit * weights[i]) / 5) * 5);
+      items.push(makeItem("prep", text, date, start, minutes, 15));
+      start += minutes;
+    });
+    return { date, kind, items, late };
+  };
+
+  // A late start today must end by 10:30 pm (SPEC 2.6). Tasks that would run
+  // past it move to the start of the next day in the plan, which may then
+  // run longer than the daily length. In a 1-day plan the next day is the
+  // interview itself, so the task moves to that morning, ending as "Before
+  // your interview" starts. Moved items are marked moved: true.
+  const moveLateTasks = () => {
+    const first = days[0];
+    if (!first || !first.late) return;
+    const keep = [];
+    const carry = [];
+    for (const item of first.items) {
+      const fits = carry.length === 0 && item.startMinutes + item.minutes <= LATEST_END;
+      (fits ? keep : carry).push(item);
+    }
+    if (carry.length === 0) return;
+
+    first.items = keep;
+    const next = days[1];
+    for (const item of carry) {
+      item.moved = true;
+      item.date = next.date;
+    }
+    if (next.kind === "interview") {
+      const checklistStart = next.items.find((i) => i.kind === "checklist").startMinutes;
+      let t = Math.max(0, checklistStart - carry.reduce((sum, i) => sum + i.minutes, 0));
+      for (const item of carry) { item.startMinutes = t; t += item.minutes; }
+      next.items.unshift(...carry);
+    } else {
+      let t = next.items[0].startMinutes;
+      next.items = [...carry, ...next.items];
+      for (const item of next.items) { item.startMinutes = t; t += item.minutes; }
+    }
+    if (first.items.length === 0) days.shift();      // nothing left today
   };
 
   const confirmTask = TASK_TEXT.prep.find((t) => t.id === "confirm");
@@ -453,9 +531,12 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
     let groups;
     if (prepDays === 1) {
       // 2 days left (SPEC 2.5, 2.6): stories first, or one merged task.
-      groups = tier.maxTasks === 1
-        ? [[TASK_TEXT.twoDaysOneTask]]
-        : [[TASK_TEXT.combined.stories, TASK_TEXT.combined.research]];
+      if (tier.maxTasks === 1) {
+        groups = [[TASK_TEXT.twoDaysOneTask]];
+        review = reviewFor(2);                       // the merged task writes 2 stories
+      } else {
+        groups = [[TASK_TEXT.combined.stories, TASK_TEXT.combined.research]];
+      }
       if (tier.extraPractice) groups[0].push(TASK_TEXT.spare.practise);
     } else {
       // The task list in plan order, without "confirm" (it's added below).
@@ -463,10 +544,12 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
       const typeTask = TASK_TEXT.typeSpecific[form.interviewType];
       if (typeTask) tasks.push(typeTask);
 
-      // 3 days or less: stories before research (SPEC 2.5).
+      // 3 days or less: stories before research (SPEC 2.5). Research hasn't
+      // happened yet, so the stories "how" points to the job posting instead.
       if (daysLeft <= 3) {
-        const stories = tasks.find((t) => t.id === "stories");
-        tasks = tasks.filter((t) => t !== stories);
+        const original = tasks.find((t) => t.id === "stories");
+        const stories = { ...original, how: original.firstHow, shortHow: original.firstHow };
+        tasks = tasks.filter((t) => t !== original);
         tasks.splice(tasks.findIndex((t) => t.id === "research"), 0, stories);
       }
       groups = fitTasks(tasks, prepDays, tier);
@@ -480,6 +563,7 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
       Math.min(form.prepMinutes, DAY_BEFORE_MAX_MINUTES)));
   } else if (daysLeft === 1) {
     days.push(prepDay(today, [TASK_TEXT.oneDayLeft], "dayBefore"));
+    review = reviewFor(2);                           // the 1-day task writes 2 stories
   }
 
   if (daysLeft === 0) {
@@ -500,9 +584,27 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
       }
       prepEnd = t;
     }
+    // 15 minutes prepares an "about me" (no STAR story), 30 one story, 60 two.
+    const reviewKey = { 15: "aboutMe", 30: "one", 60: "two" };
+    review = TASK_TEXT.checklist.review[option ? reviewKey[option.minutes] : "none"];
+
     // The checklist: 15 minutes before the interview, or straight after the
     // steps (or from now) if that's later. It runs until the interview.
     const checklistStart = Math.max(prepEnd ?? nowMinutes, interviewStart - 15);
+
+    // A gap between the last step and the checklist gets a "take a break" line.
+    // It's for the screen only: ics.js leaves it out of the calendar file.
+    if (prepEnd !== null && checklistStart - prepEnd >= MIN_BREAK_MINUTES) {
+      items.push({
+        id: "break", kind: "break",
+        title: TASK_TEXT.notes.breakUntil
+          .replace("{end}", formatMinutes(prepEnd))
+          .replace("{start}", formatMinutes(checklistStart)),
+        how: "", date: today, startMinutes: prepEnd,
+        minutes: checklistStart - prepEnd, reminderMinutes: 0,
+      });
+    }
+
     items.push(makeItem("checklist", TASK_TEXT.checklist, today,
       checklistStart, interviewStart - checklistStart, 0));
     items.push(makeItem("interview", TASK_TEXT.interview, today, interviewStart, 60, 60));
@@ -522,12 +624,15 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
     });
   }
 
+  moveLateTasks();
+
   const countdown = daysLeft === 0 ? "Interview today" : `${daysText(daysLeft)} to go`;
 
-  // If the plan starts after today, tell the user when (otherwise note is null).
+  // If the plan starts two weeks out, tell the user when (otherwise note is
+  // null). A plan that starts tomorrow because tonight was too late gets no note.
   const planStartDate = days[0].date;
   let note = null;
-  if (planStartDate !== today) {
+  if (daysLeft > MAX_PLAN_DAYS) {
     note = TASK_TEXT.notes.planStartsLater.replace("{date}", () => formatLongDate(planStartDate));
   }
 

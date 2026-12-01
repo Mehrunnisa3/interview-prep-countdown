@@ -293,6 +293,14 @@ function renderDay(day, today) {
 
   const items = el("ul", "items");
   for (const item of day.items) {
+    // Same day: "You're done preparing at … Take a break until …" is one short line.
+    if (item.kind === "break") {
+      const row = el("li", "item item--break");
+      row.append(el("p", "item-break", item.title));
+      items.append(row);
+      continue;
+    }
+
     const row = el("li", "item");
     row.append(el("p", "item-time", timeSlot(item)));
     row.append(el("p", "item-title", item.title));

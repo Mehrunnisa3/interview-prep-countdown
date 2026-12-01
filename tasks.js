@@ -53,6 +53,9 @@ const TASK_TEXT = {
       title: "Write {stories} career stories in STAR form",
       how: "Situation, Task, Action, Result for each. Pick stories that show the 3 things the role rewards.",
       shortHow: "Bullet points are enough: Situation, Task, Action, Result for each.",
+      // Used instead when stories come before research (3 days or less, SPEC 2.5),
+      // because "the 3 things the role rewards" haven't been found yet.
+      firstHow: "Skim the job posting first, then pick stories that fit what it asks for.",
     },
     {
       id: "intro", priority: 1, rank: 3,
@@ -71,6 +74,13 @@ const TASK_TEXT = {
       title: "Prepare 3 questions to ask the interviewer",
       how: "Ask about the team, what success looks like early on, and something from your research.",
       shortHow: "Write down 3 questions; make one of them about something from your research.",
+      // Used instead when "Look up your interviewers" has no room of its own (SPEC 2.4).
+      withLookup: {
+        id: "questionsLookup",
+        title: "Look up your interviewers on LinkedIn, then prepare 3 questions",
+        how: "Check their role, how long they've been at {company} and what they post about. Then write 3 questions, one about something you found.",
+        shortHow: "Glance at their LinkedIn, then write 3 questions; make one about something you found.",
+      },
     },
     {
       id: "dread", priority: 2, rank: 5,
@@ -136,13 +146,15 @@ const TASK_TEXT = {
   },
 
   // Combined tasks, used when the priority-1 tasks don't fit on their own,
-  // and on the one prep day when 2 days are left (SPEC 2.5, 2.6).
+  // and on the one prep day when 2 days are left (SPEC 2.5, 2.6). There's
+  // never room for "Look up your interviewers" on its own then, so the
+  // research task includes it.
   combined: {
     research: {
       id: "combinedResearch", priority: 1, rank: 1,
-      title: "Research {company} and prepare 3 questions to ask",
-      how: "Find 3 things the {role} role rewards, then write 3 questions based on them.",
-      shortHow: "Skim the posting for 3 things the role rewards; write 2 questions from them.",
+      title: "Research {company}, look up your interviewers, and prepare 3 questions",
+      how: "Find 3 things the {role} role rewards, check your interviewers' LinkedIn, then write 3 questions.",
+      shortHow: "Skim the posting for 3 things the role rewards, glance at your interviewers' LinkedIn, write 2 questions.",
     },
     stories: {
       id: "combinedStories", priority: 1, rank: 2,
@@ -155,15 +167,15 @@ const TASK_TEXT = {
   // 2 days left and only 1 task a day: everything in one task.
   twoDaysOneTask: {
     id: "merged",
-    title: "Write your top 2 stories, say \"Tell me about yourself\" out loud, and note 1 question to ask",
-    how: "Bullet-point 2 STAR stories, practise a 1–2 minute intro out loud, and write 1 question from the posting.",
+    title: "Write your top 2 stories, say \"Tell me about yourself\" out loud, look up your interviewers, and note 1 question",
+    how: "Bullet-point 2 STAR stories, practise a 1–2 minute intro out loud, glance at your interviewers' LinkedIn, and write 1 question.",
   },
 
-  // 1 day left: one combined task today.
+  // 1 day left: one combined task today. Stories come first (SPEC 2.1).
   oneDayLeft: {
     id: "oneDay",
-    title: "Quick prep: research, \"Tell me about yourself\" and logistics",
-    how: "Skim {company}'s site, practise your intro out loud, then confirm the time and test your camera.",
+    title: "Quick prep: 2 stories, research, \"Tell me about yourself\" and logistics",
+    how: "Bullet-point 2 STAR stories, skim {company}'s site, practise your intro out loud, then confirm the time and test your camera.",
   },
 
   // The day before the interview.
@@ -174,10 +186,19 @@ const TASK_TEXT = {
   },
 
   // Interview day.
+  // {review} is filled in from "review" below, to match what the plan prepared.
   checklist: {
     id: "checklist",
     title: "Before your interview",
-    how: "Eat, drink water, review your top 3 stories once, join 5 minutes early. Nervous? That's normal. Take three slow breaths and think of it as excitement.",
+    how: "Have water nearby{review}, join 5 minutes early. Nervous? That's normal. Take three slow breaths and think of it as excitement.",
+    // Chosen by how many stories the plan prepared (SPEC 2.2).
+    review: {
+      three: ", review your top 3 stories once",   // 3 or more stories
+      two: ", review your 2 stories once",         // 2 stories
+      one: ", review your story once",             // 1 story
+      aboutMe: ", say your \"about me\" once",     // same day, 15 minutes: no STAR story
+      none: "",                                     // same day, no time to prepare
+    },
   },
   interview: {
     id: "interview",
@@ -235,5 +256,7 @@ const TASK_TEXT = {
     planStartsLater: "Your plan starts on {date}, two weeks before your interview. Nothing to do until then.",
     notEnoughTime: "Not enough time before your interview.",
     timePassed: "This time has already passed today.",
+    // Same day: shown after the last step when there's a gap before the checklist.
+    breakUntil: "You're done preparing at {end}. Take a break until {start}.",
   },
 };

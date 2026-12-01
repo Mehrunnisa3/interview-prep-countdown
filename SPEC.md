@@ -13,7 +13,7 @@
 | Company | Yes | 1–80 characters | — |
 | Role | Yes | 1–80 characters | — |
 | Interview type | No | General, Phone screen, Behavioural, Technical, Final round | General |
-| Daily prep time | No | A start time and a length. **New:** the length is the total time the user can spend each day, and it decides how much fits in a day (section 2.3). Lengths: 15, 30, 45 min, 1 h, 1½ h, **New:** 2 h | 6:00 pm, 45 min |
+| Daily prep time | No | Two questions: "What time of day?" and "How long can you prepare each day?" **New:** the length is the total time the user can spend each day, and it decides how much fits in a day (section 2.3). Lengths: 15, 30, 45 min, 1 h, 1½ h, **New:** 2 h | 6:00 pm, 45 min |
 | **New** Same-day prep time | Only when the interview is today | Replaces Daily prep time: "How much time can you spend preparing?" 15, 30 or 60 min (section 2.7) | 30 min |
 | Time zone | No | Detected from the device and shown above the button. "Change" lists every time zone the browser knows, grouped by region, with current city names and UTC offsets | The device's zone |
 
@@ -26,12 +26,14 @@ All times, including what counts as "today", are clock times in the chosen time 
 - Days left = calendar days from today to the interview.
 - Prep days = days left minus 1 (the day before is fixed).
 - 14 or more days left: the plan starts 14 days before the interview. The plan screen says: "Your plan starts on [date], two weeks before your interview. Nothing to do until then."
-- 1 day left: today holds one combined task (research, "Tell me about yourself", logistics), then interview day.
+- 1 day left: today holds one combined task, then interview day. Stories come first: "Quick prep: 2 stories, research, 'Tell me about yourself' and logistics" ("Bullet-point 2 STAR stories, skim [Company]'s site, practise your intro out loud, then confirm the time and test your camera.").
 - 0 days left: same-day mode (section 2.7).
 
 ### 2.2 Fixed days
 
-- **Interview day:** "Interview at [Company]", 1 hour at the interview time. Before it, a 15-minute checklist called "Before your interview", starting 1 hour before the interview: "Eat, drink water, review your top 3 stories once, join 5 minutes early. **New:** Nervous? That's normal. Take three slow breaths and think of it as excitement."
+- **Interview day:** "Interview at [Company]", 1 hour at the interview time. Before it, a 15-minute checklist called "Before your interview", starting 1 hour before the interview: "Have water nearby, review your top 3 stories once, join 5 minutes early. **New:** Nervous? That's normal. Take three slow breaths and think of it as excitement."
+  - The review part matches how many stories the plan prepared: 3 or more → "review your top 3 stories once"; 2 → "review your 2 stories once"; 1 → "review your story once".
+  - 2 stories: the 1-day plan, the 2-day plan with 1 task a day, and the 15–29 minute tier. Same-day plans: see section 2.7.
 - **Day before:** logistics and rest only. Confirm time and link, test camera and mic, choose clothes, no cramming, sleep early. At the daily prep time. **New:** the event lasts the daily length, but no more than 30 minutes.
 
 ### 2.3 Daily time budget (New)
@@ -46,7 +48,7 @@ The daily length decides how many tasks fit in a day and how many STAR stories t
 | 120 min or more | 3, plus extra practice | 6–8 |
 
 - The story task's title uses the matching number, for example "Write 3–4 career stories in STAR form".
-- When a day has more than one task, they share the daily length equally (rounded down to whole 5 minutes) and run back to back. For example, 60 minutes with 2 tasks gives two 30-minute events.
+- When a day has more than one task, they share the daily length and run back to back. A stories task ("Write N career stories", or the combined stories task) gets about double the time of each other task. Every task is rounded down to whole 5 minutes. For example, 2 hours with stories and two other tasks: 60, 30 and 30 minutes; with Confirm first (5 minutes), 55, 25 and 25.
 - A "short task" is the same task with a "how" line sized for about 15 minutes, for example research: "Skim the posting and pick 3 things the role rewards."
 - Extra practice: any prep day with room for another task gets the next spare-day task (section 2.6) as its last task.
 
@@ -71,14 +73,15 @@ Placing the new tasks:
 
 - **Confirm who you're meeting** goes on the first prep day, so there's time for a reply. It takes about a minute, so it's a 5-minute event at the start of that day's slot and doesn't count toward the tasks-per-day limit.
 - **Look up your interviewers** goes at least 1 day after Confirm when possible. If there isn't room, it goes later on the same day, after Confirm. Its "how" says to use the team page or the posting if no names have arrived yet.
+- **New:** whenever Confirm is in the plan, Look up is too. If there's no room for it as its own task, it joins the questions task: "Look up your interviewers on LinkedIn, then prepare 3 questions". The combined research task (section 2.6) and the one-task 2-day plan always include it.
 
 ### 2.5 Order when the interview is close (New)
 
 When the interview is 3 days away or less, story tasks come before research ("set your stories first").
 
-- 3 days left: stories, then research. Confirm who you're meeting still comes first.
-- 2 days left: the two combined tasks swap order. "Write your top stories and say 'Tell me about yourself' out loud" comes first, then "Research [Company] and prepare 3 questions to ask".
-- 1 day left: unchanged (one combined task).
+- 3 days left: stories, then research. Confirm who you're meeting still comes first. **New:** research hasn't happened yet, so the stories "how" becomes "Skim the job posting first, then pick stories that fit what it asks for."
+- 2 days left: the two combined tasks swap order. "Write your top stories and say 'Tell me about yourself' out loud" comes first, then "Research [Company], look up your interviewers, and prepare 3 questions".
+- 1 day left: one combined task that starts with 2 quick stories (section 2.1).
 
 ### 2.6 Fitting tasks into the days
 
@@ -86,11 +89,15 @@ When the interview is 3 days away or less, story tasks come before research ("se
 - All tasks fit at one per day: one task per day, in order.
 - All tasks fit only by doubling up: some days get more tasks, up to the limit, busiest days first.
 - Not enough room: keep every priority-1 task, then priority-2 tasks by rank while they fit.
-- **New:** if even the priority-1 tasks don't fit (short daily time and few days), they're paired into the two combined tasks from section 2.5: "stories + Tell me about yourself" and "research + questions".
-- **New:** 2 days left with a 1-task-per-day length: one task, "Write your top 2 stories, say 'Tell me about yourself' out loud, and note 1 question to ask".
+- **New:** if even the priority-1 tasks don't fit (short daily time and few days), they're paired into the two combined tasks from section 2.5: "stories + Tell me about yourself" and "research + look up your interviewers + questions".
+- **New:** 2 days left with a 1-task-per-day length: one task, "Write your top 2 stories, say 'Tell me about yourself' out loud, look up your interviewers, and note 1 question".
 - Spare days (and extra practice, section 2.3) take the next task from this rotation: "Practise out loud", then "Another mock interview", then "Practise out loud", then "Refine your stories", and so on, alternating. There are at most 2 mock interviews in the whole plan, and "Another mock interview" only comes after the plan's main mock interview; otherwise "Refine your stories" takes its turn.
   - **New:** the "how" of "Practise out loud" includes "Record yourself and listen back once."
-- If today's prep time has already passed, today's tasks start 30 minutes from now, rounded up to the next 5 minutes.
+- If today's prep time has already passed, today's tasks start 30 minutes from now, rounded up to the next 5 minutes. **New:** they never run past 10:30 pm:
+  - Tasks that would end after 10:30 pm move to the start of the next day in the plan, ahead of that day's own tasks. That day may then run longer than the daily length.
+  - If the next day is the day before the interview, the moved tasks go ahead of "Logistics and rest".
+  - In a 1-day plan, the next day is the interview itself, so the combined task moves to that morning, ending as "Before your interview" starts.
+  - If nothing fits tonight, the plan starts tomorrow, with no "plan starts on" note.
 
 ### 2.7 Same-day mode (New)
 
@@ -126,7 +133,16 @@ When the interview is today, the form asks "How much time can you spend preparin
 | Questions to ask and tech check | 10 |
 
 - An option is greyed out when it wouldn't finish at least 10 minutes before the interview. A short reason shows under it: "Not enough time before your interview." If 30 minutes doesn't fit, 15 is chosen instead. If no option fits, the plan shows only the "Before your interview" checklist and the interview.
-- The "Before your interview" checklist (section 2.2) starts 15 minutes before the interview, or straight after the prep steps if they end later, and runs until the interview.
+- The "Before your interview" checklist (section 2.2) starts 15 minutes before the interview, or straight after the prep steps if they end later, and runs until the interview. Its review part matches what was prepared:
+
+  | Same-day plan | Checklist says |
+  | --- | --- |
+  | 15 minutes (no STAR story) | "say your 'about me' once" |
+  | 30 minutes (1 story) | "review your story once" |
+  | 60 minutes (2 stories) | "review your 2 stories once" |
+  | No time to prepare | nothing to review: "Have water nearby, join 5 minutes early." |
+
+- If there are 5 minutes or more between the last step and the checklist, a line after the last step says: "You're done preparing at [time]. Take a break until [time]." It's on screen only, not in the calendar file.
 - Calendar export is optional: the plan screen still offers "Add to calendar", as a secondary button. The file holds one event for the whole prep block, with the steps listed in its notes, plus the checklist and the interview.
 - If today's interview time has already passed: error under Interview time, "This time has already passed today."
 
@@ -157,7 +173,7 @@ When the interview is today, the form asks "How much time can you spend preparin
 | **New** Interview time already passed today | Error under Interview time: "This time has already passed today." |
 | **New** Same-day option doesn't fit before the interview | Option greyed out, with "Not enough time before your interview." under it |
 | More than 14 days away | Plan covers the last 14 days; a note says when it starts |
-| Today's prep time already passed | Today's tasks start 30 minutes from now |
+| Today's prep time already passed | Today's tasks start 30 minutes from now; **New:** anything that would end after 10:30 pm moves to the next day (section 2.6) |
 | Company name with commas or symbols | Shown as typed; escaped in the .ics |
 | Clock change (daylight saving) in the plan | Times stay at the chosen clock time |
 | Device reports the wrong time zone | The user picks the right one with "Change" |

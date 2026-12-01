@@ -168,8 +168,9 @@ function buildIcs(plan, now = new Date()) {
       }, stamp, plan.timeZone));
     }
 
+    // Steps are already in the block above; a "break" line is for the screen only.
     for (const item of day.items) {
-      if (item.kind !== "step") lines.push(...eventLines(item, stamp, plan.timeZone));
+      if (item.kind !== "step" && item.kind !== "break") lines.push(...eventLines(item, stamp, plan.timeZone));
     }
   }
 

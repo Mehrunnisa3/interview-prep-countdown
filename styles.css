@@ -198,6 +198,7 @@ input:focus-visible, select:focus-visible, .button:focus-visible {
 }
 .item-title { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .item-how { margin: 2px 0 0; font-size: 0.95rem; color: var(--muted); }
+.item-break { margin: 0; font-size: 0.95rem; font-style: italic; color: var(--muted); }
 
 /* ── Time zone ── */
 

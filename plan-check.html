@@ -104,13 +104,15 @@
       name: "Same day, 30 minutes",
       input: { ...base, interviewDate: TODAY, interviewTime: "14:00", sameDayMinutes: "30" },
       expectOptions: "15 ✓ · 30 ✓ · 60 ✓",
-      expectDays: "keywords oneStory sayIntro oneQuestion techCheck checklist interview",
+      expectDays: "keywords oneStory sayIntro oneQuestion techCheck break checklist interview",
       expectText: [
         "10:00 am–10:05 am Pick 5–7 keywords from the posting",
         "10:23 am–10:28 am Tech check",
-        "1:45 pm–2:00 pm Before your interview",
+        "You're done preparing at 10:28 am. Take a break until 1:45 pm.",
+        "1:45 pm–2:00 pm Before your interview — Have water nearby, review your story once, join 5 minutes early.",
         "Nervous? That's normal. Take three slow breaths and think of it as excitement.",
       ],
+      expectNoText: ["Eat, drink water", "top 3 stories"],
       expectIcs: {
         events: 3,
         contains: ["SUMMARY:Quick prep before your interview",
@@ -124,8 +126,10 @@
       name: "Same day, 60 minutes",
       input: { ...base, interviewDate: TODAY, interviewTime: "14:00", sameDayMinutes: "60" },
       expectOptions: "15 ✓ · 30 ✓ · 60 ✓",
-      expectDays: "keywords twoStories companyResearch practiseAnswers questionsTech checklist interview",
+      expectDays: "keywords twoStories companyResearch practiseAnswers questionsTech break checklist interview",
       expectText: [
+        "You're done preparing at 11:00 am. Take a break until 1:45 pm.",
+        "Before your interview — Have water nearby, review your 2 stories once, join 5 minutes early.",
         "10:35 am–10:50 am Practise 2–3 answers out loud — \"Tell me about yourself\" plus your two stories. " +
           "Record yourself and listen back once.",
       ],
@@ -137,8 +141,12 @@
       nowMinutes: 10 * 60 + 2,
       input: { ...base, interviewDate: TODAY, interviewTime: "14:00" },
       expectOptions: "15 ✓ · 30 ✓ · 60 ✓",
-      expectDays: "keywords oneStory sayIntro oneQuestion techCheck checklist interview",
-      expectText: ["10:05 am–10:10 am Pick 5–7 keywords from the posting", "10:28 am–10:33 am Tech check"],
+      expectDays: "keywords oneStory sayIntro oneQuestion techCheck break checklist interview",
+      expectText: [
+        "10:05 am–10:10 am Pick 5–7 keywords from the posting",
+        "10:28 am–10:33 am Tech check",
+        "You're done preparing at 10:33 am. Take a break until 1:45 pm.",
+      ],
       expect: "'Now' is 10:02 am, so the steps start at 10:05 am (rounded up to 5 minutes). No option was chosen, " +
               "so the default 30-minute list is used.",
     },
@@ -147,15 +155,20 @@
       input: { ...base, interviewDate: TODAY, interviewTime: "10:30", sameDayMinutes: "30" },
       expectOptions: "15 ✓ · 30 ✗ · 60 ✗",
       expectDays: "confirmName lookupInterviewer aboutMe strongQuestion checklist interview",
+      expectText: ["10:15 am–10:30 am Before your interview — Have water nearby, say your \"about me\" once, " +
+                   "join 5 minutes early."],
+      expectNoText: ["Take a break"],
       expect: "30 doesn't fit (it would end at 10:30, but must end by 10:20), so the 15-minute list is used: " +
-              "1, 5, 7, 2 minutes from 10:00 am. Checklist 10:15–10:30, right after the steps.",
+              "1, 5, 7, 2 minutes from 10:00 am. Checklist 10:15–10:30, right after the steps, so no break line.",
     },
     {
       name: "Same day, no time to prepare (interview at 10:15)",
       input: { ...base, interviewDate: TODAY, interviewTime: "10:15", sameDayMinutes: "15" },
       expectOptions: "15 ✗ · 30 ✗ · 60 ✗",
       expectDays: "checklist interview",
-      expect: "No option fits, so only the checklist (10:00–10:15) and the interview.",
+      expectText: ["10:00 am–10:15 am Before your interview — Have water nearby, join 5 minutes early. Nervous?"],
+      expect: "No option fits, so only the checklist (10:00–10:15) and the interview. Nothing was prepared, " +
+              "so the checklist doesn't ask you to review anything.",
     },
     {
       name: "Same day, interview time already passed",
@@ -170,43 +183,75 @@
       name: "1 day left",
       input: { ...base, interviewDate: addDays(TODAY, 1) },
       expectDays: "oneDay | checklist interview",
-      expect: "Heading ends '1 day to go'. Today: one combined task, 6:00–6:45 pm.",
+      expectText: [
+        "6:00 pm–6:45 pm Quick prep: 2 stories, research, \"Tell me about yourself\" and logistics — " +
+          "Bullet-point 2 STAR stories, skim Fieldstone's site, practise your intro out loud",
+        "Before your interview — Have water nearby, review your 2 stories once",
+      ],
+      expect: "Heading ends '1 day to go'. Today: one combined task that starts with 2 quick STAR stories, " +
+              "6:00–6:45 pm. The checklist says 'review your 2 stories once'.",
     },
     {
       name: "2 days left, 45 min a day (1 task a day)",
       input: { ...base, interviewDate: addDays(TODAY, 2) },
       expectDays: "confirm merged | dayBefore | checklist interview",
-      expect: "Today: Confirm (6:00–6:05) then ONE merged task 'Write your top 2 stories, say…, and note 1 question' " +
-              "(6:05–6:45). Day before: 6:00–6:30 (capped at 30 minutes).",
+      expectText: [
+        "6:05 pm–6:45 pm Write your top 2 stories, say \"Tell me about yourself\" out loud, look up your interviewers, " +
+          "and note 1 question",
+        "6:00 pm–6:30 pm Logistics and rest",
+        "review your 2 stories once",
+      ],
+      expect: "Today: Confirm (6:00–6:05) then ONE merged task, which includes looking up the interviewers " +
+              "(6:05–6:45). Day before: 6:00–6:30 (capped at 30 minutes). Checklist: 'review your 2 stories once'.",
     },
     {
       name: "2 days left, 1½ hours a day (2 tasks a day)",
       input: { ...base, interviewDate: addDays(TODAY, 2), prepMinutes: "90" },
       expectDays: "confirm combinedStories combinedResearch | dayBefore | checklist interview",
-      expect: "Stories first (SPEC 2.5): Confirm 6:00–6:05, 'Write your top stories…' 6:05–6:45, " +
-              "'Research… and prepare 3 questions' 6:45–7:25. Day before 6:00–6:30.",
+      expectText: [
+        "6:05 pm–7:00 pm Write your top stories and say \"Tell me about yourself\" out loud",
+        "7:00 pm–7:25 pm Research Fieldstone, look up your interviewers, and prepare 3 questions",
+        "review your top 3 stories once",
+      ],
+      expect: "Stories first (SPEC 2.5), with double time: Confirm 6:00–6:05, stories 6:05–7:00 (55 min), " +
+              "research + interviewers + questions 7:00–7:25 (25 min). Day before 6:00–6:30.",
     },
     {
       name: "3 days left, 45 min a day (priority-1 tasks paired)",
       input: { ...base, interviewDate: addDays(TODAY, 3) },
       expectDays: "confirm combinedStories | combinedResearch | dayBefore | checklist interview",
-      expect: "Room for 2 tasks but 4 priority-1 tasks, so they're paired into the two combined tasks, stories first.",
+      expectText: ["6:00 pm–6:45 pm Research Fieldstone, look up your interviewers, and prepare 3 questions"],
+      expect: "Room for 2 tasks but 4 priority-1 tasks, so they're paired into the two combined tasks, stories first. " +
+              "The research task includes looking up the interviewers.",
     },
     {
       name: "3 days left, 1 hour a day (stories first)",
       input: { ...base, interviewDate: addDays(TODAY, 3), prepMinutes: "60" },
-      expectDays: "confirm stories research | intro questions | dayBefore | checklist interview",
-      expectText: ["6:05 pm–6:30 pm Write 5–6 career stories in STAR form", "6:30 pm–6:55 pm Research Fieldstone"],
-      expect: "Room for 4: the four priority-1 tasks, stories BEFORE research. Day 1: Confirm 6:00–6:05, " +
-              "stories 6:05–6:30, research 6:30–6:55. Day 2: 6:00–6:30 and 6:30–7:00. Stories title says '5–6'.",
+      expectDays: "confirm stories research | intro questionsLookup | dayBefore | checklist interview",
+      expectText: [
+        "6:05 pm–6:40 pm Write 5–6 career stories in STAR form — " +
+          "Skim the job posting first, then pick stories that fit what it asks for.",
+        "6:40 pm–6:55 pm Research Fieldstone",
+        "6:30 pm–7:00 pm Look up your interviewers on LinkedIn, then prepare 3 questions",
+      ],
+      expectNoText: ["Pick stories that show the 3 things the role rewards"],
+      expect: "Room for 4: the four priority-1 tasks, stories BEFORE research, so the stories 'how' points to the " +
+              "job posting. Day 1: Confirm 6:00–6:05, stories 6:05–6:40 (double time), research 6:40–6:55. Day 2: " +
+              "'Tell me about yourself' 6:00–6:30, then 'Look up your interviewers… then prepare 3 questions' 6:30–7:00.",
     },
     {
       name: "3 days left, 2 hours a day (3 tasks a day)",
       input: { ...base, interviewDate: addDays(TODAY, 3), prepMinutes: "120" },
-      expectDays: "confirm stories research intro | questions dread mock | dayBefore | checklist interview",
-      expectText: ["6:05 pm–6:40 pm Write 6–8 career stories in STAR form"],
-      expect: "Room for 6: priority 1 plus 'question you dread' and 'mock' (ranks 5 and 6). Days are full, so no " +
-              "extra practice. Day 1: Confirm 5 min, then three 35-minute tasks. Day 2: three 40-minute tasks. Stories '6–8'.",
+      expectDays: "confirm stories research intro | questionsLookup dread mock | dayBefore | checklist interview",
+      expectText: [
+        "6:05 pm–7:00 pm Write 6–8 career stories in STAR form",
+        "7:00 pm–7:25 pm Research Fieldstone",
+        "7:25 pm–7:50 pm Say \"Tell me about yourself\"",
+        "6:00 pm–6:40 pm Look up your interviewers on LinkedIn, then prepare 3 questions",
+      ],
+      expect: "Room for 6: priority 1 plus 'question you dread' and 'mock' (ranks 5 and 6). Look up has no room " +
+              "of its own, so it joins the questions task. Day 1: Confirm 5 min, stories 55 min (double), then " +
+              "25 + 25. Day 2: three 40-minute tasks. Stories '6–8'.",
     },
 
     // ── More days (SPEC 2.3, 2.4, 2.6) ──
@@ -215,9 +260,10 @@
       input: { ...base, interviewDate: addDays(TODAY, 4), prepMinutes: "15" },
       expectDays: "confirm combinedResearch | combinedStories | dread | dayBefore | checklist interview",
       expectText: [
-        "6:05 pm–6:15 pm Research Fieldstone and prepare 3 questions to ask — " +
-          "Skim the posting for 3 things the role rewards; write 2 questions from them.",
+        "6:05 pm–6:15 pm Research Fieldstone, look up your interviewers, and prepare 3 questions — " +
+          "Skim the posting for 3 things the role rewards, glance at your interviewers' LinkedIn, write 2 questions.",
         "Prepare a short answer to the question you dread — Write 2–3 honest sentences that end on what you learned.",
+        "review your 2 stories once",
       ],
       expectNoText: ["Find 3 things the", "Say it out loud twice."],   // the long "how" versions
       expect: "Room for 3: priority 1 paired (research first: more than 3 days left), plus 'question you dread'. " +
@@ -232,17 +278,23 @@
         "Write 2–3 career stories in STAR form — Bullet points are enough",
         "Research Fieldstone and the Senior PM posting — Skim the posting and pick 3 things the role rewards.",
         "Practise out loud — Say one story out loud. Record yourself and listen back once.",
+        "review your 2 stories once",
       ],
       expect: "9 prep days, one short task each, so the stories task has its own day and its title says '2–3'. " +
-              "The spare day is 'Practise out loud' (short version).",
+              "The spare day is 'Practise out loud' (short version). The checklist says 'review your 2 stories'.",
     },
     {
       name: "7 days left, 45 min a day (default)",
       input: { ...base, interviewDate: addDays(TODAY, 7) },
-      expectDays: "confirm research | stories | intro | questions | dread | mock | dayBefore | checklist interview",
-      expectText: ["Write 3–4 career stories in STAR form"],
-      expect: "Room for 6 of 8 tasks: 'Use the product' and 'Look up your interviewers' are dropped (lowest ranks). " +
-              "Stories title says '3–4'. Mock interviews: 1.",
+      expectDays: "confirm research | stories | intro | questionsLookup | dread | mock | dayBefore | checklist interview",
+      expectText: [
+        "Write 3–4 career stories in STAR form",
+        "6:00 pm–6:45 pm Look up your interviewers on LinkedIn, then prepare 3 questions",
+        "8:00 am–8:15 am Before your interview — Have water nearby, review your top 3 stories once, join 5 minutes early.",
+      ],
+      expectNoText: ["Eat, drink water", "Use Fieldstone's product"],
+      expect: "Room for 6 of 8 tasks: 'Use the product' is dropped. 'Look up your interviewers' has no room of its " +
+              "own, so it joins the questions task (day 4). Stories title says '3–4'. Mock interviews: 1.",
     },
     {
       name: "8 days left, 45 min a day (Look up kept, product dropped)",
@@ -256,8 +308,10 @@
       name: "7 days left, 1 hour a day (2 tasks a day)",
       input: { ...base, interviewDate: addDays(TODAY, 7), prepMinutes: "60" },
       expectDays: "confirm research product | stories intro | lookup | questions | dread | mock | dayBefore | checklist interview",
+      expectText: ["6:05 pm–6:30 pm Research Fieldstone", "6:00 pm–6:40 pm Write 5–6 career stories",
+                   "6:40 pm–7:00 pm Say \"Tell me about yourself\""],
       expect: "All 8 tasks fit by doubling up the first two days. 'Look up your interviewers' is on day 3, " +
-              "2 days after Confirm. Doubled days: 30 minutes each (day 1: 5 + 25 + 25).",
+              "2 days after Confirm. Day 1: 5 + 25 + 25. Day 2: stories get double time, 40 + 20.",
     },
     {
       name: "10 days left, Technical, 2 hours a day (extra practice)",
@@ -271,14 +325,57 @@
         "10:30 am–10:35 am Confirm who you're meeting",
         "10:35 am–11:30 am Research Smith, Jones & Co and the Data Engineer posting",
         "7:30 am–8:30 am Use Smith, Jones & Co's product",
-        "Write 6–8 career stories in STAR form",
+        "7:30 am–8:50 am Write 6–8 career stories in STAR form",
         "Technical practice — Do 2 practice problems typical for Data Engineer",
       ],
       expect: "One task a day, plus extra practice from the rotation. No 'Another mock interview': it may only come " +
               "after the main mock (day 8), and day 8's turn falls on 'Refine'. Mock interviews: 1. " +
               "Day 1 is today and 7:30 am has already passed, so it starts 30 minutes from 'now': Confirm " +
-              "10:30–10:35, then 55 + 55 minutes. From day 2, prep starts at 7:30 am (two 60-minute tasks). " +
-              "Company shown with its comma.",
+              "10:30–10:35, then 55 + 55 minutes. From day 2, prep starts at 7:30 am (two 60-minute tasks; " +
+              "on the stories day, stories 80 and practice 40). Company shown with its comma.",
+    },
+
+    // ── Late start today (SPEC 2.6) ──
+    {
+      name: "Prep time passed, still fits before 10:30 pm",
+      nowMinutes: 20 * 60,
+      input: { ...base, interviewDate: addDays(TODAY, 5), prepMinutes: "60" },
+      expectDays: "confirm research product | stories intro | lookup questions | dread mock | dayBefore | checklist interview",
+      expectText: ["8:30 pm–8:35 pm Confirm who you're meeting", "9:00 pm–9:25 pm Use Fieldstone's product"],
+      expect: "'Now' is 8:00 pm, so today starts at 8:30 pm and ends at 9:25 pm, before 10:30 pm. Nothing moves.",
+    },
+    {
+      name: "Prep time passed, last task moves to tomorrow",
+      nowMinutes: 21 * 60 + 30,
+      input: { ...base, interviewDate: addDays(TODAY, 5), prepMinutes: "60" },
+      expectDays: "confirm research | product stories intro | lookup questions | dread mock | dayBefore | checklist interview",
+      expectText: [
+        "10:05 pm–10:30 pm Research Fieldstone",
+        "6:00 pm–6:25 pm Use Fieldstone's product",
+        "6:25 pm–7:05 pm Write 5–6 career stories",
+      ],
+      expect: "'Now' is 9:30 pm, so today starts at 10:00 pm. Confirm and research end at 10:30 pm; 'Use the " +
+              "product' would end at 10:55 pm, so it moves to the start of tomorrow (6:00–6:25 pm), and tomorrow's " +
+              "own tasks follow it.",
+    },
+    {
+      name: "1 day left, too late tonight",
+      nowMinutes: 22 * 60 + 15,
+      input: { ...base, interviewDate: addDays(TODAY, 1) },
+      expectDays: "oneDay checklist interview",
+      expectText: ["7:15 am–8:00 am Quick prep: 2 stories"],
+      expectNoText: ["Your plan starts on"],
+      expect: "'Now' is 10:15 pm, so the earliest start (10:45 pm) is past 10:30 pm. There's no prep day left, " +
+              "so the quick prep moves to the interview morning, 7:15–8:00 am, ending as the checklist starts.",
+    },
+    {
+      name: "2 days left, too late tonight",
+      nowMinutes: 22 * 60 + 15,
+      input: { ...base, interviewDate: addDays(TODAY, 2) },
+      expectDays: "confirm merged dayBefore | checklist interview",
+      expectText: ["6:00 pm–6:05 pm Confirm who you're meeting", "6:45 pm–7:15 pm Logistics and rest"],
+      expect: "Nothing fits tonight, so Confirm and the merged task move to tomorrow (the day before), ahead of " +
+              "'Logistics and rest': 6:00–6:05, 6:05–6:45, then logistics 6:45–7:15.",
     },
     {
       name: "20 days left (plan starts later, spare days)",
@@ -303,9 +400,10 @@
         role: "Head of Product – Payments 🚀",
       },
       expectDays: "confirm combinedStories | combinedResearch | dayBefore | checklist interview",
-      expectText: ["Research Café \"Zürich\"; Müller, Ltd \\ 東京 and prepare 3 questions to ask"],
+      expectText: ["Research Café \"Zürich\"; Müller, Ltd \\ 東京, look up your interviewers, and prepare 3 questions"],
       expectIcs: {
-        contains: ["SUMMARY:Research Café \"Zürich\"\\; Müller\\, Ltd \\\\ 東京 and prepare 3 questions to ask"],
+        contains: ["SUMMARY:Research Café \"Zürich\"\\; Müller\\, Ltd \\\\ 東京\\, look up your interviewers\\, " +
+                   "and prepare 3 questions"],
       },
       expectFileName: "prep-cafe-zurich-muller-ltd-" + addDays(TODAY, 3) + ".ics",
       expect: "Page shows the name exactly as typed. In the .ics text: every , ; and \\ has a \\ in front; " +
@@ -373,18 +471,28 @@
   }
 
   // Each prep day must fit inside the daily length, with no overlapping tasks.
+  // Tasks moved from a late start today (moved: true) don't count toward it.
   function fitsDailyLength(plan) {
     for (const day of plan.days) {
       if (day.kind === "interview") continue;
-      const first = day.items[0].startMinutes;
-      let end = first;
+      let end = day.items[0].startMinutes;
+      let used = 0;
       for (const item of day.items) {
         if (item.startMinutes < end) return `overlap on ${day.date}`;
         end = item.startMinutes + item.minutes;
+        if (!item.moved) used += item.minutes;
       }
-      if (end - first > plan.dailyMinutes) return `${day.date} uses ${end - first} of ${plan.dailyMinutes} minutes`;
+      if (used > plan.dailyMinutes) return `${day.date} uses ${used} of ${plan.dailyMinutes} minutes`;
     }
     return "";
+  }
+
+  // If "Confirm who you're meeting" is in the plan, looking up the interviewers
+  // must be too: on its own, or inside another task (SPEC 2.4).
+  const LOOKUP_IDS = ["lookup", "questionsLookup", "combinedResearch", "merged"];
+  function lookupFollowsConfirm(plan) {
+    const ids = plan.days.flatMap((day) => day.items.map((item) => item.id));
+    return !ids.includes("confirm") || ids.some((id) => LOOKUP_IDS.includes(id));
   }
 
   // ── Zone picker ──
@@ -482,6 +590,7 @@
         }
         const lengthProblem = fitsDailyLength(plan);
         check(checks, "Each prep day fits in the daily length, no overlaps", !lengthProblem, lengthProblem);
+        check(checks, "Interviewers are looked up whenever Confirm is in the plan", lookupFollowsConfirm(plan));
 
         const allItems = plan.days.flatMap((day) => day.items);
         const mockCount = allItems.filter((item) => /mock interview/i.test(item.title)).length;
@@ -512,7 +621,7 @@
               formatMinutes(item.startMinutes) + "–" + formatMinutes(item.startMinutes + item.minutes) +
               " (" + item.minutes + " min)  "));
             li.append(el("strong", null, item.title));
-            li.append(el("span", "id", "  [" + item.id + "]"));
+            li.append(el("span", "id", "  [" + item.id + "]" + (item.moved ? " moved from today" : "")));
             li.append(el("span", "how", "  · reminder " + item.reminderMinutes + " min before"));
             li.append(el("div", "how", item.how));
 
