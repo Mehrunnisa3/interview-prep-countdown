@@ -166,6 +166,58 @@ const TASK_TEXT = {
     ],
   },
 
+  // Short plans (1–2 days left) by stage (SPEC 2.8). First round / Phone
+  // screen swaps the combined task's wording; the other stages add one
+  // sentence to its "how".
+  stageShort: {
+    phoneOneDay: {
+      id: "oneDay",
+      title: "Quick prep: 2-minute pitch, \"why {company}\", salary and logistics",
+      how: "Practise a 2-minute pitch out loud, write 2 reasons you want to work at {company}, pick your salary range, then confirm the time and test your camera.",
+    },
+    phoneMerged: {
+      id: "merged",
+      title: "Practise your 2-minute pitch, \"why {company}\" and salary answer, and look up your interviewers",
+      how: "Say your pitch out loud and time it, write 2 reasons you want {company}, pick a salary range, and glance at your interviewers' LinkedIn.",
+    },
+    phoneCombinedStories: {
+      id: "combinedStories", priority: 1, rank: 2,
+      title: "Practise your 2-minute pitch, \"why {company}\" and salary answer",
+      how: "Say your pitch out loud and time it, write 2 reasons you want {company}, and practise saying your salary range.",
+    },
+    technical: "Then do one practice problem, explaining your thinking out loud.",
+    panel: "Prepare one example of working with others.",
+    final: "Bullet-point your 30-60-90 day plan and your salary answer.",
+  },
+
+  // Same-day steps by stage (SPEC 2.8). A swapped step keeps the minutes of
+  // the step it replaces; added steps have their own minutes.
+  stageSameDay: {
+    pitch: {
+      id: "pitchSalary",
+      title: "Practise your 2-minute pitch and your salary answer",
+      how: "Say your pitch out loud and time it, then say your salary range in one calm sentence.",
+    },
+    problem: {
+      id: "quickProblem",
+      title: "Do one quick practice problem out loud",
+      how: "Pick a problem like the ones this role tests and talk through your thinking as you solve it.",
+    },
+    teamwork: {
+      id: "teamworkExample", minutes: 3,
+      title: "Prepare one example of working with others",
+      how: "A time you worked through a disagreement or helped a teammate succeed: what happened, what you did, the result.",
+    },
+    salary: {
+      id: "salaryReady", minutes: 2,
+      title: "Have your salary answer ready",
+      how: "Write your range down and say it out loud once.",
+    },
+    // First round / Phone screen, 60 minutes: replaces the practice step's
+    // "how", which otherwise mentions stories that weren't prepared.
+    practiseAnswersPhone: "Your 2-minute pitch plus 2 likely questions. Record yourself and listen back once.",
+  },
+
   // First round / Phone screen: the 2-minute pitch takes the place of
   // "Tell me about yourself" (SPEC 2.8).
   phonePitch: {
@@ -278,6 +330,7 @@ const TASK_TEXT = {
       two: ", review your 2 stories once",         // 2 stories
       one: ", review your story once",             // 1 story
       aboutMe: ", say your \"about me\" once",     // same day, 15 minutes: no STAR story
+      pitch: ", say your pitch once",               // First round / Phone screen, short plans: no story
       none: "",                                     // same day, no time to prepare
     },
   },

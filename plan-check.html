@@ -489,6 +489,148 @@
       expect: "Same-day lists don't change with the stage, except that 'Not sure' adds its line to Confirm.",
     },
 
+    // ── Interview stage in short plans: 1–2 days left (SPEC 2.8) ──
+    {
+      name: "Stage in a 1-day plan: First round / Phone screen",
+      input: { ...base, interviewDate: addDays(TODAY, 1), interviewStage: "phone" },
+      expectDays: "oneDay | checklist interview",
+      expectText: [
+        "6:00 pm–6:45 pm Quick prep: 2-minute pitch, \"why Fieldstone\", salary and logistics",
+        "Have water nearby, say your pitch once, join 5 minutes early.",
+      ],
+      expectNoText: ["STAR"],
+      expect: "The combined task focuses on the pitch, 'why Fieldstone' and salary. No stories, so the checklist " +
+              "says 'say your pitch once'.",
+    },
+    {
+      name: "Stage in a 2-day plan, 45 min: First round / Phone screen",
+      input: { ...base, interviewDate: addDays(TODAY, 2), interviewStage: "phone" },
+      expectDays: "confirm merged | dayBefore | checklist interview",
+      expectText: [
+        "6:05 pm–6:45 pm Practise your 2-minute pitch, \"why Fieldstone\" and salary answer, and look up your interviewers",
+        "say your pitch once",
+      ],
+      expect: "The one combined task is the phone-screen version. It still includes looking up the interviewers, " +
+              "because Confirm is in the plan.",
+    },
+    {
+      name: "Stage in a 2-day plan, 1½ hours: First round / Phone screen",
+      input: { ...base, interviewDate: addDays(TODAY, 2), prepMinutes: "90", interviewStage: "phone" },
+      expectDays: "confirm combinedStories combinedResearch | dayBefore | checklist interview",
+      expectText: [
+        "6:05 pm–7:00 pm Practise your 2-minute pitch, \"why Fieldstone\" and salary answer",
+        "7:00 pm–7:25 pm Research Fieldstone, look up your interviewers, and prepare 3 questions",
+        "say your pitch once",
+      ],
+      expect: "The stories-side combined task becomes pitch, 'why Fieldstone' and salary; research stays.",
+    },
+    {
+      name: "Stage in a 1-day plan: Skills test / Technical round",
+      input: { ...base, interviewDate: addDays(TODAY, 1), interviewStage: "technical" },
+      expectDays: "oneDay | checklist interview",
+      expectText: ["then confirm the time and test your camera. Then do one practice problem, explaining your " +
+                   "thinking out loud."],
+      expect: "Same task and time; one sentence added: a short skills practice.",
+    },
+    {
+      name: "Stage in a 2-day plan, 45 min: Team or panel",
+      input: { ...base, interviewDate: addDays(TODAY, 2), interviewStage: "panel" },
+      expectDays: "confirm merged | dayBefore | checklist interview",
+      expectText: ["and write 1 question. Prepare one example of working with others."],
+      expect: "Same task and time; one sentence added.",
+    },
+    {
+      name: "Stage in a 2-day plan, 1½ hours: Final round",
+      input: { ...base, interviewDate: addDays(TODAY, 2), prepMinutes: "90", interviewStage: "final" },
+      expectDays: "confirm combinedStories combinedResearch | dayBefore | checklist interview",
+      expectText: ["and time it. Bullet-point your 30-60-90 day plan and your salary answer."],
+      expect: "Same tasks and times; one sentence added to the stories-side task.",
+    },
+
+    // ── Interview stage on the same day (SPEC 2.8) ──
+    {
+      name: "Same day, 30 min: First round / Phone screen",
+      input: { ...base, interviewDate: TODAY, interviewTime: "14:00", sameDayMinutes: "30", interviewStage: "phone" },
+      expectDays: "keywords pitchSalary sayIntro oneQuestion techCheck break checklist interview",
+      expectText: ["10:05 am–10:15 am Practise your 2-minute pitch and your salary answer", "say your pitch once"],
+      expectNoText: ["Prepare one STAR story"],
+      expect: "The story step (10 min) becomes the pitch and salary answer, same minutes.",
+    },
+    {
+      name: "Same day, 60 min: First round / Phone screen",
+      input: { ...base, interviewDate: TODAY, interviewTime: "14:00", sameDayMinutes: "60", interviewStage: "phone" },
+      expectDays: "keywords pitchSalary companyResearch practiseAnswers questionsTech break checklist interview",
+      expectText: [
+        "10:05 am–10:25 am Practise your 2-minute pitch and your salary answer",
+        "Practise 2–3 answers out loud — Your 2-minute pitch plus 2 likely questions.",
+      ],
+      expectNoText: ["your two stories", "Prepare two STAR stories"],
+      expect: "The stories step (20 min) becomes the pitch and salary answer; the practice step no longer " +
+              "mentions stories.",
+    },
+    {
+      name: "Same day, 15 min: First round / Phone screen",
+      input: { ...base, interviewDate: TODAY, interviewTime: "10:30", interviewStage: "phone" },
+      expectDays: "confirmName lookupInterviewer pitchSalary strongQuestion checklist interview",
+      expectText: ["10:06 am–10:13 am Practise your 2-minute pitch and your salary answer"],
+      expect: "The 15-minute list has no story step, so the pitch replaces 'about me' (7 min).",
+    },
+    {
+      name: "Same day, 15 min: Skills test / Technical round",
+      input: { ...base, interviewDate: TODAY, interviewTime: "10:30", interviewStage: "technical" },
+      expectDays: "confirmName quickProblem aboutMe strongQuestion checklist interview",
+      expectText: ["10:01 am–10:06 am Do one quick practice problem out loud"],
+      expect: "The practice problem replaces 'Look up your interviewer' (5 min).",
+    },
+    {
+      name: "Same day, 30 min: Skills test / Technical round",
+      input: { ...base, interviewDate: TODAY, interviewTime: "14:00", sameDayMinutes: "30", interviewStage: "technical" },
+      expectDays: "quickProblem oneStory sayIntro oneQuestion techCheck break checklist interview",
+      expectText: ["10:00 am–10:05 am Do one quick practice problem out loud"],
+      expect: "The practice problem replaces 'Pick 5–7 keywords' (5 min).",
+    },
+    {
+      name: "Same day, 60 min: Skills test / Technical round",
+      input: { ...base, interviewDate: TODAY, interviewTime: "14:00", sameDayMinutes: "60", interviewStage: "technical" },
+      expectDays: "keywords twoStories quickProblem practiseAnswers questionsTech break checklist interview",
+      expectText: ["10:25 am–10:35 am Do one quick practice problem out loud"],
+      expect: "The practice problem replaces 'Company research' (10 min).",
+    },
+    {
+      name: "Same day, 15 min: Team or panel (fits by shortening 'about me')",
+      input: { ...base, interviewDate: TODAY, interviewTime: "10:30", interviewStage: "panel" },
+      expectDays: "confirmName lookupInterviewer aboutMe teamworkExample strongQuestion checklist interview",
+      expectText: [
+        "10:06 am–10:10 am Prepare your \"about me\" in 2–3 sentences",
+        "10:10 am–10:13 am Prepare one example of working with others",
+        "10:13 am–10:15 am Pick one strong question to ask",
+      ],
+      expect: "A 3-minute step is added after 'about me'. To stay within 15 minutes, the longest step ('about me') " +
+              "gives up 3 minutes: 7 → 4.",
+    },
+    {
+      name: "Same day, 30 min: Team or panel",
+      input: { ...base, interviewDate: TODAY, interviewTime: "14:00", sameDayMinutes: "30", interviewStage: "panel" },
+      expectDays: "keywords oneStory teamworkExample sayIntro oneQuestion techCheck break checklist interview",
+      expectText: ["10:05 am–10:14 am Prepare one STAR story", "10:14 am–10:17 am Prepare one example of working with others",
+                   "10:25 am–10:30 am Tech check"],
+      expect: "The steps added up to 28; with 3 more they'd be 31, so the story step gives up 1 minute (10 → 9).",
+    },
+    {
+      name: "Same day, 30 min: Final round",
+      input: { ...base, interviewDate: TODAY, interviewTime: "14:00", sameDayMinutes: "30", interviewStage: "final" },
+      expectDays: "keywords oneStory sayIntro oneQuestion techCheck salaryReady break checklist interview",
+      expectText: ["10:28 am–10:30 am Have your salary answer ready"],
+      expect: "28 + 2 = 30, so nothing is shortened.",
+    },
+    {
+      name: "Same day, 60 min: Final round",
+      input: { ...base, interviewDate: TODAY, interviewTime: "14:00", sameDayMinutes: "60", interviewStage: "final" },
+      expectDays: "keywords twoStories companyResearch practiseAnswers questionsTech salaryReady break checklist interview",
+      expectText: ["10:05 am–10:23 am Prepare two STAR stories", "10:58 am–11:00 am Have your salary answer ready"],
+      expect: "60 + 2 = 62, so the longest step (two stories) gives up 2 minutes: 20 → 18.",
+    },
+
     // ── Text and time zones ──
     {
       name: "Escaping and folding (awkward company name)",
@@ -714,6 +856,12 @@
         check(checks, "Interviewers are looked up whenever Confirm is in the plan", lookupFollowsConfirm(plan));
         const repeat = practiceRepeats(plan);
         check(checks, "No practice task repeats twice in a row", !repeat, repeat);
+        if (plan.sameDayMinutes) {
+          const used = plan.days.flatMap((day) => day.items)
+            .filter((i) => i.kind === "step").reduce((sum, i) => sum + i.minutes, 0);
+          check(checks, "Same-day steps fit in the chosen time", used <= plan.sameDayMinutes,
+            `${used} of ${plan.sameDayMinutes} minutes`);
+        }
         const order = orderProblem(plan);
         check(checks, "Practice comes after the stories task; stage tasks before the mock", !order, order);
         if (testCase.expectSameAs) {

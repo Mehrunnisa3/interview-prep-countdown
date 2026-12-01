@@ -41,14 +41,37 @@ const TIERS = [
 //   stories:    a fixed story target instead of the daily-time one
 //   extraMock:  false = no "Another mock interview" on spare days
 //   askWhatRoundIncludes: add "Also ask what this round includes." to Confirm
+// Short plans (1–2 days left), from TASK_TEXT.stageShort:
+//   shortSwap:  task id → replacement wording
+//   shortAddOn: a sentence added to the combined task's "how"
+//   shortReview: what the checklist asks to review instead of stories
+// Same day, from TASK_TEXT.stageSameDay (keyed by 15 / 30 / 60 minutes):
+//   sameDaySwap: { 15: [step id, replacement], ... } (keeps that step's minutes)
+//   sameDayAdd:  { step, after: { 15: step id, ... } } (no "after" = at the end)
+//   sameDayHow:  step id → replacement "how"
 const STAGES = {
   "":        {},                                       // skipped: standard plan
   manager:   {},                                       // the standard plan
-  phone:     { drop: ["product", "dread", "mock"], pitch: true,
-               stories: "1–2", storyCount: 1, extraMock: false },
-  technical: {},
-  panel:     {},
-  final:     {},
+  phone:     {
+    drop: ["product", "dread", "mock"], pitch: true, stories: "1–2", storyCount: 1, extraMock: false,
+    shortSwap: { oneDay: "phoneOneDay", merged: "phoneMerged", combinedStories: "phoneCombinedStories" },
+    shortReview: "pitch",
+    sameDaySwap: { 15: ["aboutMe", "pitch"], 30: ["oneStory", "pitch"], 60: ["twoStories", "pitch"] },
+    sameDayHow: { practiseAnswers: "practiseAnswersPhone" },
+    sameDayReview: "pitch",
+  },
+  technical: {
+    shortAddOn: "technical",
+    sameDaySwap: { 15: ["lookupInterviewer", "problem"], 30: ["keywords", "problem"], 60: ["companyResearch", "problem"] },
+  },
+  panel:     {
+    shortAddOn: "panel",
+    sameDayAdd: { step: "teamwork", after: { 15: "aboutMe", 30: "oneStory", 60: "twoStories" } },
+  },
+  final:     {
+    shortAddOn: "final",
+    sameDayAdd: { step: "salary" },
+  },
   unsure:    { askWhatRoundIncludes: true },
 };
 
@@ -218,6 +241,36 @@ function sameDayOptions(interviewTime, now = new Date(), timeZone = browserTimeZ
     minutes,
     fits: interviewStart !== null && start + minutes <= interviewStart - SAME_DAY_BUFFER,
   }));
+}
+
+
+// The same-day steps for 15 / 30 / 60 minutes, adjusted for the interview
+// stage (SPEC 2.8): one step swapped (keeping its minutes) or one small step
+// added. If an added step would go over the chosen time, the longest step
+// gives up the extra minutes, so the list always fits.
+function sameDaySteps(minutes, stage = {}) {
+  let steps = TASK_TEXT.sameDay[minutes].map((step) => ({ ...step }));
+
+  if (stage.sameDaySwap) {
+    const [id, key] = stage.sameDaySwap[minutes];
+    steps = steps.map((s) => (s.id === id ? { ...TASK_TEXT.stageSameDay[key], minutes: s.minutes } : s));
+  }
+  for (const [id, key] of Object.entries(stage.sameDayHow || {})) {
+    steps = steps.map((s) => (s.id === id ? { ...s, how: TASK_TEXT.stageSameDay[key] } : s));
+  }
+  if (stage.sameDayAdd) {
+    const added = { ...TASK_TEXT.stageSameDay[stage.sameDayAdd.step] };
+    const afterId = stage.sameDayAdd.after && stage.sameDayAdd.after[minutes];
+    const at = afterId ? steps.findIndex((s) => s.id === afterId) + 1 : steps.length;
+    steps.splice(at, 0, added);
+  }
+
+  const over = steps.reduce((sum, s) => sum + s.minutes, 0) - minutes;
+  if (over > 0) {
+    const longest = steps.reduce((a, b) => (b.minutes > a.minutes ? b : a));
+    longest.minutes -= over;
+  }
+  return steps;
 }
 
 
@@ -481,6 +534,15 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
     ? { ...text, how: `${text.how} ${TASK_TEXT.notes.askWhatRoundIncludes}` }
     : text);
 
+  // Short plans (1–2 days left): the stage swaps a combined task's wording,
+  // or adds one sentence to its "how" (SPEC 2.8).
+  const forShortPlan = (text) => {
+    if (stage.shortSwap && stage.shortSwap[text.id]) return TASK_TEXT.stageShort[stage.shortSwap[text.id]];
+    if (!stage.shortAddOn) return text;
+    const addOn = TASK_TEXT.stageShort[stage.shortAddOn];
+    return { ...text, how: `${text.how} ${addOn}`, shortHow: text.shortHow && `${text.shortHow} ${addOn}` };
+  };
+
   // Make one calendar event from a TASK_TEXT entry. Short days use the
   // short "how" when there is one (SPEC 2.3).
   const makeItem = (kind, text, date, startMinutes, minutes, reminderMinutes) => ({
@@ -576,12 +638,13 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
     if (prepDays === 1) {
       // 2 days left (SPEC 2.5, 2.6): stories first, or one merged task.
       if (tier.maxTasks === 1) {
-        groups = [[TASK_TEXT.twoDaysOneTask]];
+        groups = [[forShortPlan(TASK_TEXT.twoDaysOneTask)]];
         review = reviewFor(2);                       // the merged task writes 2 stories
       } else {
-        groups = [[TASK_TEXT.combined.stories, TASK_TEXT.combined.research]];
+        groups = [[forShortPlan(TASK_TEXT.combined.stories), TASK_TEXT.combined.research]];
       }
       if (tier.extraPractice) groups[0].push(TASK_TEXT.spare.practise[0]);
+      if (stage.shortReview) review = TASK_TEXT.checklist.review[stage.shortReview];
     } else {
       // The task list in plan order, without "confirm" (it's added below),
       // shaped by the interview stage (SPEC 2.8).
@@ -614,8 +677,10 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
     days.push(prepDay(addDays(form.interviewDate, -1), [TASK_TEXT.dayBefore], "dayBefore",
       Math.min(form.prepMinutes, DAY_BEFORE_MAX_MINUTES)));
   } else if (daysLeft === 1) {
-    days.push(prepDay(today, [TASK_TEXT.oneDayLeft], "dayBefore"));
-    review = reviewFor(2);                           // the 1-day task writes 2 stories
+    days.push(prepDay(today, [forShortPlan(TASK_TEXT.oneDayLeft)], "dayBefore"));
+    review = stage.shortReview
+      ? TASK_TEXT.checklist.review[stage.shortReview]
+      : reviewFor(2);                                // the 1-day task writes 2 stories
   }
 
   if (daysLeft === 0) {
@@ -630,7 +695,7 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
     if (option) {
       sameDayMinutes = option.minutes;
       let t = roundUpTo5(nowMinutes);
-      for (const step of TASK_TEXT.sameDay[option.minutes]) {
+      for (const step of sameDaySteps(option.minutes, stage)) {
         const text = step.id === "confirmName" ? withRoundQuestion(step) : step;
         items.push(makeItem("step", text, today, t, step.minutes, 0));
         t += step.minutes;
@@ -638,8 +703,10 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
       prepEnd = t;
     }
     // 15 minutes prepares an "about me" (no STAR story), 30 one story, 60 two.
+    // First round / Phone screen swaps the story step for the pitch.
     const reviewKey = { 15: "aboutMe", 30: "one", 60: "two" };
-    review = TASK_TEXT.checklist.review[option ? reviewKey[option.minutes] : "none"];
+    const key = !option ? "none" : (stage.sameDayReview || reviewKey[option.minutes]);
+    review = TASK_TEXT.checklist.review[key];
 
     // The checklist: 15 minutes before the interview, or straight after the
     // steps (or from now) if that's later. It runs until the interview.

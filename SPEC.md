@@ -154,7 +154,7 @@ When the interview is today, the form asks "How much time can you spend preparin
 
 ### 2.8 Interview stage (New)
 
-The optional question "Which stage is this interview?" shapes the plan. It applies to plans with 3 or more days left; the 1- and 2-day combined tasks and the same-day lists stay the same (except for "Not sure", below).
+The optional question "Which stage is this interview?" shapes the plan. The table below is for plans with 3 or more days left; short plans get lighter changes (further down).
 
 | Stage | Effect on the plan |
 | --- | --- |
@@ -169,6 +169,30 @@ The optional question "Which stage is this interview?" shapes the plan. It appli
 - Stage tasks are priority 2, ranked 4.1, 4.2, … in the order above. That keeps them ahead of the other priority-2 tasks ("question you dread" is rank 5) when there isn't room for everything.
 - Stage tasks are placed before the mock interview, or at the end of the task list if there is no mock.
 - First round / Phone screen aims for 1–2 stories, so the checklist counts 1 ("review your story once"), or 2 with "Write 1–2 more stories".
+
+**Short plans (New).** The stage matters most when time is short, so it shapes these plans too, lightly: it swaps or adds one small item instead of whole tasks.
+
+*1–2 days left.* The changes apply to the 1-day combined task, the one-task 2-day plan, or (2-day plan with 2+ tasks a day) the stories-side combined task. Event lengths don't change.
+
+| Stage | Change |
+| --- | --- |
+| First round / Phone screen | The combined task focuses on a 2-minute pitch, "why [Company]" and salary expectations (the 2-day one-task version still includes looking up the interviewers). The checklist says "say your pitch once" |
+| Skills test / Technical round | Adds "Then do one practice problem, explaining your thinking out loud." |
+| Team or panel interview | Adds "Prepare one example of working with others." |
+| Final round | Adds "Bullet-point your 30-60-90 day plan and your salary answer." |
+
+*Same day.* A swapped step keeps the minutes of the step it replaces.
+
+| Stage | 15 minutes | 30 minutes | 60 minutes |
+| --- | --- | --- | --- |
+| First round / Phone screen | "Practise your 2-minute pitch and your salary answer" replaces "about me" (no story step in this list) | …replaces "Prepare one STAR story" | …replaces "Prepare two STAR stories"; the practice step becomes "Your 2-minute pitch plus 2 likely questions" |
+| Skills test / Technical round | "Do one quick practice problem out loud" replaces "Look up your interviewer" | …replaces "Pick 5–7 keywords" | …replaces "Company research" |
+| Team or panel interview | Adds a 3-minute step after the story step (or "about me"): "Prepare one example of working with others" | same | same |
+| Final round | Adds a 2-minute last step: "Have your salary answer ready" | same | same |
+
+- The steps always stay within the chosen time. If an added step would go over, the longest step gives up the extra minutes. For example, Team or panel at 15 minutes shortens "about me" from 7 to 4 minutes; Final round at 60 minutes shortens "Prepare two STAR stories" from 20 to 18.
+- First round / Phone screen prepares no story on the same day, so the checklist says "say your pitch once".
+- "Not sure" adds "Also ask what this round includes." to "Confirm who you're meeting" in every plan that has it.
 
 ## 3. Screens
 
