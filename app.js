@@ -27,15 +27,183 @@ function setUpForm() {
     typeSelect.append(new Option(label, value));
   }
 
-  // Stop the date picker offering past days. (validate() still checks it,
-  // because some browsers let you type a past date anyway.)
-  byId("interviewDate").min = toDateString(new Date());
+  updateDateMin();
+  showZone();
+  updateMode();
+}
 
-  // Tell the user which time zone we're using: the one their browser reports.
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  byId("timezone-note").textContent = zone
-    ? `All times are in your time zone (${zone.replace(/_/g, " ")}).`
-    : "All times are in your time zone.";
+// Stop the date picker offering past days. "Today" depends on the time zone.
+// (validate() still checks it, because some browsers let you type a past date.)
+function updateDateMin() {
+  byId("interviewDate").min = toDateString(new Date(), selectedZone);
+}
+
+
+// ─── 1b. Time zone ─────────────────────────────────────────────────────────
+// We start with the zone the device reports. The user can change it with
+// "Change", which shows every time zone the browser knows about (about 400,
+// worldwide), grouped by region. The list and each zone's daylight-saving
+// rules come from the browser itself, so we don't keep our own copy.
+
+let selectedZone = browserTimeZone();
+
+const REGIONS = ["Africa", "America", "Antarctica", "Asia", "Atlantic",
+                 "Australia", "Europe", "Indian", "Pacific"];
+
+function isValidZone(zone) {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Every zone the browser knows, e.g. "Asia/Karachi". "Etc/GMT+5"-style
+// entries are left out: their signs are backwards and they confuse people.
+function allTimeZones() {
+  let zones = [];
+  try {
+    zones = Intl.supportedValuesOf("timeZone");
+  } catch {
+    // Older browsers can't list zones; the user's own zone and UTC still work.
+  }
+  zones = zones.filter((zone) => !zone.startsWith("Etc/"));
+  for (const extra of [selectedZone, "UTC"]) {
+    if (!zones.includes(extra)) zones.push(extra);
+  }
+  return zones;
+}
+
+// The zone's current difference from UTC, e.g. "GMT-7" or "GMT+5:30".
+function zoneOffset(zone) {
+  try {
+    const part = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "shortOffset" })
+      .formatToParts(new Date())
+      .find((p) => p.type === "timeZoneName");
+    return part ? part.value : "";
+  } catch {
+    return "";
+  }
+}
+
+// Some browsers still list a few cities under old names. The zone itself is
+// correct; we only show the name people use today.
+const CURRENT_CITY_NAMES = {
+  "Calcutta": "Kolkata", "Kiev": "Kyiv", "Saigon": "Ho Chi Minh City",
+  "Katmandu": "Kathmandu", "Rangoon": "Yangon", "Godthab": "Nuuk",
+  "Asmera": "Asmara", "Faeroe": "Faroe", "Truk": "Chuuk", "Ponape": "Pohnpei",
+  "Enderbury": "Kanton", "Coral Harbour": "Atikokan",
+};
+
+// "America/Argentina/Buenos_Aires" → "Buenos Aires (Argentina)",
+// "Asia/Calcutta" → "Kolkata", "Asia/Karachi" → "Karachi"
+function zoneCity(zone) {
+  const parts = zone.split("/").map((p) => p.replace(/_/g, " "));
+  const last = parts[parts.length - 1];
+  const city = CURRENT_CITY_NAMES[last] || last;
+  return parts.length > 2 ? `${city} (${parts[1]})` : city;
+}
+
+// "Karachi (GMT+5)"
+function zoneLabel(zone) {
+  const offset = zoneOffset(zone);
+  return offset ? `${zoneCity(zone)} (${offset})` : zoneCity(zone);
+}
+
+// Builds the dropdown the first time "Change" is pressed (not on page load,
+// because working out ~400 labels takes a moment).
+function fillZoneList() {
+  const select = byId("timeZone");
+  if (select.options.length > 0) return;
+
+  const groups = new Map([...REGIONS, "Other"].map((region) => [region, []]));
+  for (const zone of allTimeZones()) {
+    const region = REGIONS.includes(zone.split("/")[0]) ? zone.split("/")[0] : "Other";
+    groups.get(region).push({ zone, label: zoneLabel(zone) });
+  }
+
+  for (const [region, zones] of groups) {
+    if (zones.length === 0) continue;
+    const group = document.createElement("optgroup");   // a labelled section in the list
+    group.label = region;
+    zones.sort((a, b) => a.label.localeCompare(b.label));
+    for (const { zone, label } of zones) group.append(new Option(label, zone));
+    select.append(group);
+  }
+  select.value = selectedZone;
+}
+
+// "Time zone: Los Angeles (GMT-8)" above the button.
+function showZone() {
+  byId("zone-text").replaceChildren("Time zone: ", el("strong", null, zoneLabel(selectedZone)));
+}
+
+
+// ─── 1c. Same-day mode (SPEC 2.7) ──────────────────────────────────────────
+// When the interview date is today, "Daily prep time" is swapped for "How
+// much time can you spend preparing?" with 15 / 30 / 60 minutes. Options that
+// can't finish 10 minutes before the interview are greyed out, with a reason.
+// This re-checks whenever the date, time or zone changes, and every 30
+// seconds, because the clock keeps moving.
+
+let sameDayChoice = null;        // what the user picked, if anything
+let lastChoicesKey = "";         // so we only redraw the choices when they change
+
+function isSameDay() {
+  const date = byId("interviewDate").value;
+  return isValidDate(date) && date === toDateString(new Date(), selectedZone);
+}
+
+function updateMode() {
+  const sameDay = isSameDay();
+  byId("prep-field").hidden = sameDay;
+  byId("sameday-field").hidden = !sameDay;
+  if (sameDay) {
+    renderSameDayChoices(sameDayOptions(byId("interviewTime").value, new Date(), selectedZone));
+  }
+}
+
+function renderSameDayChoices(options) {
+  const fitting = options.filter((o) => o.fits).map((o) => o.minutes);
+
+  // Keep the user's pick if it still fits. Otherwise use 30, or the largest
+  // smaller option that fits (SPEC 2.7).
+  let selected = sameDayChoice;
+  if (!fitting.includes(selected)) {
+    selected = fitting.filter((m) => m <= SAME_DAY_DEFAULT).pop() ?? null;
+  }
+
+  const key = JSON.stringify([fitting, selected]);
+  if (key === lastChoicesKey) return;      // nothing changed: don't disturb the user
+  lastChoicesKey = key;
+
+  byId("sameDayMinutes").replaceChildren(...options.map(({ minutes, fits }) => {
+    const row = el("div", "choice-row");
+    const label = el("label", "choice");
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "sameDayMinutes";
+    radio.value = String(minutes);
+    radio.disabled = !fits;
+    radio.checked = minutes === selected;
+    radio.addEventListener("change", () => {
+      sameDayChoice = minutes;
+      setFieldError("sameDayMinutes", "");
+    });
+    label.append(radio, el("span", null, `${minutes} minutes`));
+    row.append(label);
+
+    if (!fits) {
+      const reason = el("p", "choice-reason", TASK_TEXT.notes.notEnoughTime);
+      reason.id = `sameday-reason-${minutes}`;
+      radio.setAttribute("aria-describedby", reason.id);   // read out with the option
+      row.append(reason);
+    }
+    return row;
+  }));
+
+  byId("sameday-none").hidden = fitting.length > 0;
 }
 
 
@@ -44,6 +212,10 @@ function setUpForm() {
 function readForm() {
   const input = {};
   for (const name of FIELDS) input[name] = byId(name).value;
+  if (isSameDay()) {
+    const checked = document.querySelector('input[name="sameDayMinutes"]:checked');
+    input.sameDayMinutes = checked ? checked.value : "";
+  }
   return input;
 }
 
@@ -61,23 +233,19 @@ function setFieldError(name, message) {
 
 
 // ─── 3. Formatting dates and times for the cards ───────────────────────────
+// The plan already stores each time as clock minutes in the user's zone, so
+// the cards just print those. No time zone conversion happens on screen;
+// that only happens once, in ics.js, when writing UTC for the calendar.
 
 // "2026-11-19" → "Thu 19 Nov"
 function formatDay(dateString) {
-  return localDateTime(dateString, 0).toLocaleDateString("en-GB",
-    { weekday: "short", day: "numeric", month: "short" });
+  return formatDate(dateString, { weekday: "short", day: "numeric", month: "short" });
 }
 
-// A Date → "6:00 pm"
-function formatTime(date) {
-  return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).toLowerCase();
-}
-
-// An event → "6:00 pm – 6:45 pm"
+// An event → "6:00 pm – 6:45 pm". A same-day step → "10:05 am · 5 min".
 function timeSlot(item) {
-  const start = localDateTime(item.date, item.startMinutes);
-  const end = new Date(start.getTime() + item.minutes * 60 * 1000);
-  return `${formatTime(start)} – ${formatTime(end)}`;
+  if (item.kind === "step") return `${formatMinutes(item.startMinutes)} · ${item.minutes} min`;
+  return `${formatMinutes(item.startMinutes)} – ${formatMinutes(item.startMinutes + item.minutes)}`;
 }
 
 
@@ -95,9 +263,17 @@ function el(tag, className, text) {
 function renderPlan(plan, today) {
   byId("plan-heading").textContent = plan.heading;
 
+  const offset = zoneOffset(plan.timeZone);
+  byId("plan-zone").textContent =
+    `All times are ${zoneCity(plan.timeZone)} time${offset ? ` (${offset})` : ""}.`;
+
   const note = byId("plan-note");
   note.textContent = plan.note || "";
   note.hidden = !plan.note;
+
+  // Same day: the checklist on screen is the main thing, so the calendar
+  // button steps back to a secondary style (SPEC 2.7).
+  byId("download-button").className = "button " + (plan.sameDay ? "secondary" : "primary");
 
   const list = byId("plan-days");
   list.replaceChildren(...plan.days.map((day) => renderDay(day, today)));
@@ -150,8 +326,19 @@ byId("details-form").addEventListener("submit", (event) => {
 
   const input = readForm();
   const now = new Date();
-  const errors = validate(input, now);
+  const timeZone = selectedZone;
+
+  // The time zone is checked first: every other check needs a working zone.
+  if (!isValidZone(timeZone)) {
+    byId("zone-picker").hidden = false;
+    setFieldError("timeZone", "Pick a time zone from the list.");
+    byId("timeZone").focus();
+    return;
+  }
+
+  const errors = validate(input, now, timeZone);
   showErrors(errors);
+  setFieldError("sameDayMinutes", errors.sameDayMinutes || "");
 
   const firstProblem = FIELDS.find((name) => errors[name]);
   if (firstProblem) {
@@ -159,8 +346,8 @@ byId("details-form").addEventListener("submit", (event) => {
     return;                            // no plan until everything is fixed
   }
 
-  currentPlan = buildPlan(input, now);
-  renderPlan(currentPlan, toDateString(now));
+  currentPlan = buildPlan(input, now, timeZone);
+  renderPlan(currentPlan, toDateString(now, timeZone));
   showScreen("plan");
 });
 
@@ -170,6 +357,38 @@ for (const name of FIELDS) {
   byId(name).addEventListener("input", clear);
   byId(name).addEventListener("change", clear);
 }
+
+// The date and interview time decide whether same-day mode is on, and
+// which same-day options fit.
+for (const name of ["interviewDate", "interviewTime"]) {
+  byId(name).addEventListener("input", updateMode);
+  byId(name).addEventListener("change", updateMode);
+}
+
+// The clock keeps moving, so re-check the same-day options every 30 seconds
+// while the form is on screen.
+setInterval(() => {
+  if (!byId("form-screen").hidden) updateMode();
+}, 30 * 1000);
+
+// "Change" next to the time zone: show or hide the list.
+byId("zone-change").addEventListener("click", () => {
+  fillZoneList();
+  const picker = byId("zone-picker");
+  picker.hidden = !picker.hidden;
+  byId("zone-change").setAttribute("aria-expanded", String(!picker.hidden));
+  byId("zone-change").textContent = picker.hidden ? "Change" : "Done";
+  if (!picker.hidden) byId("timeZone").focus();
+});
+
+// Picking a zone from the list.
+byId("timeZone").addEventListener("change", (event) => {
+  selectedZone = event.target.value;
+  setFieldError("timeZone", "");
+  showZone();
+  updateDateMin();
+  updateMode();                        // "today" may be a different date in the new zone
+});
 
 // "Add to calendar (.ics)"
 byId("download-button").addEventListener("click", () => {

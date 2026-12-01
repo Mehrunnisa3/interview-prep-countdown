@@ -13,6 +13,8 @@
 //   END:VCALENDAR
 //
 // Everything except downloadIcs() is pure text-building, so it's easy to test.
+// It needs tasks.js and plan.js loaded first (for TASK_TEXT, zonedDateTime
+// and formatMinutes).
 
 const ICS_LINE_END = "\r\n";        // the format requires "carriage return + new line"
 const ICS_MAX_LINE_BYTES = 75;      // longer lines must be "folded" (see foldLine)
@@ -76,19 +78,11 @@ function foldLine(line) {
 
 
 // ─── 3. Times ──────────────────────────────────────────────────────────────
-// The plan stores each event as a date plus "minutes after midnight" in the
-// user's local time. We turn that into a real moment using the user's own
-// clock settings, then write it in UTC.
-//
-// new Date(year, month, day, 0, minutes) uses LOCAL time and knows the
-// daylight-saving rules for the user's time zone. So 6:00 pm stays 6:00 pm
-// on both sides of a clock change; only its UTC value moves by an hour.
-// (Minutes past 1440 roll over into the next day automatically.)
-
-function localDateTime(dateString, minutes) {
-  const [y, m, d] = dateString.split("-").map(Number);
-  return new Date(y, m - 1, d, 0, minutes);
-}
+// The plan stores each event as a date plus "minutes after midnight" on the
+// clock of plan.timeZone. zonedDateTime (in plan.js) turns that into the exact
+// moment, using that zone's daylight-saving rules, and we write it in UTC.
+// So 6:00 pm stays 6:00 pm on both sides of a clock change; only its UTC
+// value moves by an hour.
 
 // A Date → "20261116T180000Z". The Z at the end means "this time is UTC".
 function toIcsUtc(date) {
@@ -123,8 +117,8 @@ function makeUid() {
 // ─── 5. Building the file ──────────────────────────────────────────────────
 
 // The lines for one event (before folding).
-function eventLines(item, stamp) {
-  const start = localDateTime(item.date, item.startMinutes);
+function eventLines(item, stamp, timeZone) {
+  const start = zonedDateTime(item.date, item.startMinutes, timeZone);
   const end = new Date(start.getTime() + item.minutes * 60 * 1000);
   const title = escapeIcsText(item.title);
 
@@ -158,8 +152,24 @@ function buildIcs(plan, now = new Date()) {
   ];
 
   for (const day of plan.days) {
+    // Same-day steps (SPEC 2.7) become ONE event for the whole prep block,
+    // with the steps listed in its notes, instead of one tiny event each.
+    const steps = day.items.filter((item) => item.kind === "step");
+    if (steps.length > 0) {
+      const first = steps[0];
+      const last = steps[steps.length - 1];
+      lines.push(...eventLines({
+        title: TASK_TEXT.sameDayBlock.title,
+        how: steps.map((s) => `${formatMinutes(s.startMinutes)}  ${s.title} (${s.minutes} min)`).join("\n"),
+        date: first.date,
+        startMinutes: first.startMinutes,
+        minutes: last.startMinutes + last.minutes - first.startMinutes,
+        reminderMinutes: 0,
+      }, stamp, plan.timeZone));
+    }
+
     for (const item of day.items) {
-      lines.push(...eventLines(item, stamp));
+      if (item.kind !== "step") lines.push(...eventLines(item, stamp, plan.timeZone));
     }
   }
 

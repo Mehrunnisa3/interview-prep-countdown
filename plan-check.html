@@ -7,34 +7,44 @@
   <style>
     :root {
       --bg: #f6f6f4; --card: #ffffff; --text: #1d1d1b; --muted: #6b6b66;
-      --line: #deded8; --accent: #2f5bd3; --ok-bg: #eef3ff; --err: #b3261e;
+      --line: #deded8; --accent: #2f5bd3; --ok-bg: #eef3ff; --err: #b3261e; --ok: #1e7a3c;
     }
     @media (prefers-color-scheme: dark) {
       :root {
         --bg: #161615; --card: #20201e; --text: #ecece8; --muted: #a0a09a;
-        --line: #34342f; --accent: #8aa8ff; --ok-bg: #1f2638; --err: #ff8a80;
+        --line: #34342f; --accent: #8aa8ff; --ok-bg: #1f2638; --err: #ff8a80; --ok: #6fd18f;
       }
     }
     body { margin: 0; background: var(--bg); color: var(--text);
            font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
     main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
     h1 { font-size: 22px; margin: 0 0 4px; }
-    .intro { color: var(--muted); margin: 0 0 24px; }
+    .intro { color: var(--muted); margin: 0 0 12px; }
+    .zone-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+    .zone-picker select { font: inherit; padding: 6px 8px; border-radius: 6px; max-width: 100%; }
+    .summary { font-weight: 600; margin: 0 0 24px; padding: 8px 12px; border-radius: 8px; background: var(--card);
+               border: 1px solid var(--line); }
     section.case { background: var(--card); border: 1px solid var(--line);
                    border-radius: 10px; padding: 16px; margin-bottom: 20px; }
     section.case h2 { font-size: 17px; margin: 0 0 6px; }
-    .inputs { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
+    .inputs { color: var(--muted); font-size: 13px; margin: 0 0 8px; overflow-wrap: anywhere; }
     .expect { background: var(--ok-bg); border-left: 3px solid var(--accent);
-              padding: 6px 10px; margin: 0 0 12px; font-size: 14px; }
+              padding: 6px 10px; margin: 0 0 8px; font-size: 14px; }
+    .checks { list-style: none; padding: 0; margin: 0 0 12px; font-size: 13px; }
+    .checks li { margin: 2px 0; overflow-wrap: anywhere; }
     .heading { font-weight: 600; margin: 0 0 2px; }
     .note { font-style: italic; margin: 0 0 10px; }
     .day { border-top: 1px solid var(--line); padding: 8px 0; }
     .day-label { font-weight: 600; }
     .kind { color: var(--muted); font-weight: 400; font-size: 13px; }
-    ul { margin: 4px 0 0; padding-left: 20px; }
-    li { margin: 4px 0; }
+    ul.items { margin: 4px 0 0; padding-left: 20px; }
+    ul.items li { margin: 4px 0; }
     .time { font-variant-numeric: tabular-nums; color: var(--accent); }
     .how { color: var(--muted); font-size: 13px; }
+    .id { color: var(--muted); font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
+    .utc { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+    .pass { color: var(--ok); font-weight: 600; }
+    .fail { color: var(--err); font-weight: 600; }
     .error { color: var(--err); white-space: pre-wrap; }
     button { margin-top: 12px; font: inherit; padding: 6px 12px; border-radius: 6px;
              border: 1px solid var(--accent); background: var(--accent); color: var(--card);
@@ -48,102 +58,199 @@
 <body>
 <main>
   <h1>Plan check</h1>
+  <div class="zone-picker">
+    <label for="zone">Time zone to test:</label>
+    <select id="zone"></select>
+  </div>
   <p class="intro" id="intro"></p>
+  <p class="summary" id="summary"></p>
   <div id="cases"></div>
 </main>
 
-<!-- tasks.js must load before plan.js -->
+<!-- tasks.js must load before plan.js, and plan.js before ics.js -->
 <script src="tasks.js"></script>
 <script src="plan.js"></script>
 <script src="ics.js"></script>
 <script>
-  // A fixed "now" so the results never change: Monday 16 Nov 2026, 10:00 am.
-  // (Month is 10 because JavaScript months start at 0.)
-  const NOW = new Date(2026, 10, 16, 10, 0);
-  const TODAY = toDateString(NOW);
+  // ── Time zones to test ──
+  // The first option is whatever this browser reports. You can also open
+  // plan-check.html?tz=Asia/Karachi to start on a specific zone.
+  const ZONES = ["America/Vancouver", "Europe/London", "Asia/Karachi"];
+  const BROWSER_ZONE = browserTimeZone();
 
-  // Each case: a name, the form values, and what we expect to see.
+  // A fixed "now" so results never change: 10:00 am on Mon 16 Nov 2026,
+  // on the clock of whichever zone is being tested.
+  const TODAY = "2026-11-16";
+  const NOW_MINUTES = 10 * 60;
+  const base = { company: "Fieldstone", role: "Senior PM" };
+
+  // Each case: a name, the form values, and what we expect.
+  //   expectDays:    the task ids on each day, days separated by " | ".
+  //                  Checked automatically. null = not checked.
+  //   expectOptions: for same-day cases, which options fit. Checked automatically.
+  //   expectError:   the field that should show an error (no plan is made).
+  //   expect:        a description to check by eye.
+  // The expected clock times are the same in every zone: that's the point.
   const CASES = [
+    // ── Same-day mode (SPEC 2.7) ──
     {
-      name: "0 days left (interview today)",
-      input: { interviewDate: addDays(TODAY, 0), company: "Fieldstone", role: "Senior PM" },
-      expect: "Heading ends 'Interview today'. Interview day only: checklist at 8:00 am " +
-              "(says 'review your top 3 stories once'), interview at 9:00 am. No note.",
+      name: "Same day, 30 minutes",
+      input: { ...base, interviewDate: TODAY, interviewTime: "14:00", sameDayMinutes: "30" },
+      expectOptions: "15 ✓ · 30 ✓ · 60 ✓",
+      expectDays: "keywords oneStory sayIntro oneQuestion techCheck checklist interview",
+      expect: "Steps from 10:00 am, back to back: 5, 10, 5, 3, 5 minutes (ends 10:28 am). " +
+              "Checklist 1:45–2:00 pm, with the new 'Nervous? That's normal…' sentence. Interview 2:00 pm. " +
+              "The .ics has ONE prep event (10:00–10:28) listing the steps, plus the checklist and the interview.",
     },
+    {
+      name: "Same day, 60 minutes",
+      input: { ...base, interviewDate: TODAY, interviewTime: "14:00", sameDayMinutes: "60" },
+      expectOptions: "15 ✓ · 30 ✓ · 60 ✓",
+      expectDays: "keywords twoStories companyResearch practiseAnswers questionsTech checklist interview",
+      expect: "Steps 5, 20, 10, 15, 10 minutes from 10:00 am (ends 11:00 am). 'Practise 2–3 answers' says " +
+              "'Record yourself and listen back once.'",
+    },
+    {
+      name: "Same day, interview at 10:30, user asked for 30 minutes",
+      input: { ...base, interviewDate: TODAY, interviewTime: "10:30", sameDayMinutes: "30" },
+      expectOptions: "15 ✓ · 30 ✗ · 60 ✗",
+      expectDays: "confirmName lookupInterviewer aboutMe strongQuestion checklist interview",
+      expect: "30 doesn't fit (it would end at 10:30, but must end by 10:20), so the 15-minute list is used: " +
+              "1, 5, 7, 2 minutes from 10:00 am. Checklist 10:15–10:30, right after the steps.",
+    },
+    {
+      name: "Same day, no time to prepare (interview at 10:15)",
+      input: { ...base, interviewDate: TODAY, interviewTime: "10:15", sameDayMinutes: "15" },
+      expectOptions: "15 ✗ · 30 ✗ · 60 ✗",
+      expectDays: "checklist interview",
+      expect: "No option fits, so only the checklist (10:00–10:15) and the interview.",
+    },
+    {
+      name: "Same day, interview time already passed",
+      input: { ...base, interviewDate: TODAY },
+      expectError: "interviewTime",
+      expect: "The default 9:00 am is before 'now' (10:00 am): error under Interview time, " +
+              "'This time has already passed today.' No plan.",
+    },
+
+    // ── 1–3 days left (SPEC 2.5, 2.6) ──
     {
       name: "1 day left",
-      input: { interviewDate: addDays(TODAY, 1), company: "Fieldstone", role: "Senior PM" },
-      expect: "Heading ends '1 day to go' (singular). Today: one combined task at 6:00 pm. " +
-              "Interview day labelled '1 day from today'. No note.",
+      input: { ...base, interviewDate: addDays(TODAY, 1) },
+      expectDays: "oneDay | checklist interview",
+      expect: "Heading ends '1 day to go'. Today: one combined task, 6:00–6:45 pm.",
     },
     {
-      name: "2 days left",
-      input: { interviewDate: addDays(TODAY, 2), company: "Fieldstone", role: "Senior PM" },
-      expect: "Today: the two combined tasks at 6:00 pm and 6:45 pm. Tomorrow: logistics and rest. Then interview day.",
+      name: "2 days left, 45 min a day (1 task a day)",
+      input: { ...base, interviewDate: addDays(TODAY, 2) },
+      expectDays: "confirm merged | dayBefore | checklist interview",
+      expect: "Today: Confirm (6:00–6:05) then ONE merged task 'Write your top 2 stories, say…, and note 1 question' " +
+              "(6:05–6:45). Day before: 6:00–6:30 (capped at 30 minutes).",
     },
     {
-      name: "3 days left (only room for priority 1)",
-      input: { interviewDate: addDays(TODAY, 3), company: "Fieldstone", role: "Senior PM" },
-      expect: "2 prep days, priority-1 tasks only, in plan order: Research + Write stories, then " +
-              "Tell me about yourself + Prepare questions. 'Use the product' is dropped even though it is placed 2nd.",
+      name: "2 days left, 1½ hours a day (2 tasks a day)",
+      input: { ...base, interviewDate: addDays(TODAY, 2), prepMinutes: "90" },
+      expectDays: "confirm combinedStories combinedResearch | dayBefore | checklist interview",
+      expect: "Stories first (SPEC 2.5): Confirm 6:00–6:05, 'Write your top stories…' 6:05–6:45, " +
+              "'Research… and prepare 3 questions' 6:45–7:25. Day before 6:00–6:30.",
     },
     {
-      name: "4 days left (some priority 2 dropped)",
-      input: { interviewDate: addDays(TODAY, 4), company: "Fieldstone", role: "Senior PM" },
-      expect: "3 prep days, room for 6 tasks: the four priority-1 tasks plus the two highest-ranked priority-2 " +
-              "(question you dread, mock interview). 'Use the product' is dropped. Days: Research + Write stories, " +
-              "Tell me about yourself + Prepare questions, Question you dread + Mock interview.",
+      name: "3 days left, 45 min a day (priority-1 tasks paired)",
+      input: { ...base, interviewDate: addDays(TODAY, 3) },
+      expectDays: "confirm combinedStories | combinedResearch | dayBefore | checklist interview",
+      expect: "Room for 2 tasks but 4 priority-1 tasks, so they're paired into the two combined tasks, stories first.",
     },
     {
-      name: "7 days left",
-      input: { interviewDate: addDays(TODAY, 7), company: "Fieldstone", role: "Senior PM" },
-      expect: "6 prep days, all 7 tasks: Research + Use the product on day 1, then Write stories, Tell me about yourself, " +
-              "Prepare questions, Question you dread, Mock interview (last, closest to the interview). Mock interviews: 1.",
+      name: "3 days left, 1 hour a day (stories first)",
+      input: { ...base, interviewDate: addDays(TODAY, 3), prepMinutes: "60" },
+      expectDays: "confirm stories research | intro questions | dayBefore | checklist interview",
+      expect: "Room for 4: the four priority-1 tasks, stories BEFORE research. Day 1: Confirm 6:00–6:05, " +
+              "stories 6:05–6:30, research 6:30–6:55. Day 2: 6:00–6:30 and 6:30–7:00. Stories title says '5–6'.",
     },
     {
-      name: "20 days left (plan starts later)",
-      input: { interviewDate: addDays(TODAY, 20), company: "Fieldstone", role: "Senior PM" },
-      expect: "Heading says 20 days to go. Note: 'Your plan starts on Sunday 22 November, two weeks before your interview…'. " +
-              "13 prep days: the 7 tasks in plan order, then 6 spare days: Practise out loud, Another mock interview, " +
-              "Practise out loud, Refine your stories, Practise out loud, Refine your stories. Mock interviews: 2.",
+      name: "3 days left, 2 hours a day (3 tasks a day)",
+      input: { ...base, interviewDate: addDays(TODAY, 3), prepMinutes: "120" },
+      expectDays: "confirm stories research intro | questions dread mock | dayBefore | checklist interview",
+      expect: "Room for 6: priority 1 plus 'question you dread' and 'mock' (ranks 5 and 6). Days are full, so no " +
+              "extra practice. Day 1: Confirm 5 min, then three 35-minute tasks. Day 2: three 40-minute tasks. Stories '6–8'.",
+    },
+
+    // ── More days (SPEC 2.3, 2.4, 2.6) ──
+    {
+      name: "4 days left, 15 min a day (short tasks)",
+      input: { ...base, interviewDate: addDays(TODAY, 4), prepMinutes: "15" },
+      expectDays: "confirm combinedResearch | combinedStories | dread | dayBefore | checklist interview",
+      expect: "Room for 3: priority 1 paired (research first: more than 3 days left), plus 'question you dread'. " +
+              "Every 'how' is the SHORT version. Day 1: Confirm 6:00–6:05, task 6:05–6:15. Day before 15 min.",
     },
     {
-      name: "Interview type chosen: Technical, 10 days left, custom times",
+      name: "7 days left, 45 min a day (default)",
+      input: { ...base, interviewDate: addDays(TODAY, 7) },
+      expectDays: "confirm research | stories | intro | questions | dread | mock | dayBefore | checklist interview",
+      expect: "Room for 6 of 8 tasks: 'Use the product' and 'Look up your interviewers' are dropped (lowest ranks). " +
+              "Stories title says '3–4'. Mock interviews: 1.",
+    },
+    {
+      name: "7 days left, 1 hour a day (2 tasks a day)",
+      input: { ...base, interviewDate: addDays(TODAY, 7), prepMinutes: "60" },
+      expectDays: "confirm research product | stories intro | lookup | questions | dread | mock | dayBefore | checklist interview",
+      expect: "All 8 tasks fit by doubling up the first two days. 'Look up your interviewers' is on day 3, " +
+              "2 days after Confirm. Doubled days: 30 minutes each (day 1: 5 + 25 + 25).",
+    },
+    {
+      name: "10 days left, Technical, 2 hours a day (extra practice)",
       input: {
-        interviewDate: addDays(TODAY, 10), company: "Smith, Jones & Co", role: "Data Engineer",
-        interviewType: "technical", interviewTime: "14:30", prepTime: "07:30", prepMinutes: 30,
+        ...base, company: "Smith, Jones & Co", role: "Data Engineer", interviewDate: addDays(TODAY, 10),
+        interviewType: "technical", interviewTime: "14:30", prepTime: "07:30", prepMinutes: "120",
       },
-      expect: "9 prep days: the 7 tasks in plan order, then Technical practice, then 1 spare day (Practise out loud). " +
-              "Prep at 7:30–8:00 am. Checklist 1:30 pm, interview 2:30 pm. Company name shown with its comma. Mock interviews: 1.",
+      expectDays: "confirm research practise | product refine | stories practise | intro refine | lookup practise | " +
+                  "questions refine | dread practise | mock refine | type practise | dayBefore | checklist interview",
+      expect: "One task a day, plus extra practice from the rotation. No 'Another mock interview': it may only come " +
+              "after the main mock (day 8), and day 8's turn falls on 'Refine'. Mock interviews: 1. Prep at 7:30 am; " +
+              "day 1: Confirm 7:30–7:35, then 55 + 55 minutes. Company shown with its comma.",
     },
+    {
+      name: "20 days left (plan starts later, spare days)",
+      input: { ...base, interviewDate: addDays(TODAY, 20) },
+      expectDays: "confirm research | product | stories | intro | lookup | questions | dread | mock | " +
+                  "practise | mock2 | practise | refine | practise | dayBefore | checklist interview",
+      expect: "Note: 'Your plan starts on Sunday 22 November…'. All 8 tasks, then the spare-day rotation: " +
+              "Practise, Another mock, Practise, Refine, Practise. Mock interviews: 2. 'Practise out loud' says " +
+              "'Record yourself and listen back once.'",
+    },
+
+    // ── Text and time zones ──
     {
       name: "Escaping and folding (awkward company name)",
       input: {
         interviewDate: addDays(TODAY, 3), company: "Café \"Zürich\"; Müller, Ltd \\ 東京",
         role: "Head of Product – Payments 🚀",
       },
+      expectDays: "confirm combinedStories | combinedResearch | dayBefore | checklist interview",
       expect: "Page shows the name exactly as typed. In the .ics text: every , ; and \\ has a \\ in front; " +
               "long lines are split, with the next piece starting with one space. " +
               "File name: prep-cafe-zurich-muller-ltd-" + addDays(TODAY, 3) + ".ics",
     },
+    {
+      name: "Clock change in Vancouver (clocks go forward Sun 14 Mar 2027)",
+      input: { ...base, interviewDate: "2027-03-20" },
+      expectDays: null,
+      expect: "Every prep task stays at 6:00 pm and every row is ✓. With America/Vancouver selected, the UTC time " +
+              "stays the same (Vancouver no longer changes its clocks); with this browser's Los Angeles zone it moves " +
+              "from 02:00Z to 01:00Z on 14 Mar.",
+    },
+    {
+      name: "Clock change in London (clocks go forward Sun 28 Mar 2027)",
+      input: { ...base, interviewDate: "2027-04-03" },
+      expectDays: null,
+      expect: "Every prep task stays at 6:00 pm and every row is ✓. With Europe/London selected, the UTC time " +
+              "moves from 18:00Z to 17:00Z from 28 Mar onwards. Asia/Karachi never changes.",
+    },
   ];
 
-  // ── Formatting helpers (display only) ──
-  function localDate(dateString, minutes = 0) {
-    const [y, m, d] = dateString.split("-").map(Number);
-    return new Date(y, m - 1, d, 0, minutes);   // overflow past midnight rolls into the next day
-  }
-  function formatDate(dateString) {
-    return localDate(dateString).toLocaleDateString("en-GB",
-      { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-  }
-  function formatTime(dateString, minutes) {
-    return localDate(dateString, minutes).toLocaleTimeString("en-US",
-      { hour: "numeric", minute: "2-digit" }).toLowerCase();
-  }
+  // ── Helpers (display only) ──
   const KIND_LABELS = { prep: "prep day", dayBefore: "day before", interview: "interview day" };
 
-  // Small helper to create an element with text (textContent is safe for any input).
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -151,66 +258,183 @@
     return node;
   }
 
-  document.getElementById("intro").textContent =
-    "Pretend 'now' is " + NOW.toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short" }) +
-    ". Each box shows the input, what we expect, and what buildPlan actually produced.";
+  // What a calendar set to `timeZone` would show for a moment, using the
+  // browser's own time zone database directly (not our plan.js helpers),
+  // so it's an independent check: { date: "2026-11-16", time: "6:00 pm" }.
+  function calendarShows(moment, timeZone) {
+    const date = moment.toLocaleDateString("en-CA", { timeZone });   // en-CA writes YYYY-MM-DD
+    const time = moment.toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" })
+      .replace(/\s/g, " ").toLowerCase();                             // "6:00 PM" → "6:00 pm"
+    return { date, time };
+  }
 
-  const container = document.getElementById("cases");
+  // "confirm research | stories | …": the task ids, day by day.
+  const idsOf = (plan) => plan.days.map((day) => day.items.map((item) => item.id).join(" ")).join(" | ");
 
-  for (const testCase of CASES) {
-    const section = el("section", "case");
-    section.append(el("h2", null, testCase.name));
-    section.append(el("p", "inputs", "Input: " + JSON.stringify(testCase.input)));
-    section.append(el("p", "expect", "Expect: " + testCase.expect));
+  // "15 ✓ · 30 ✗ · 60 ✗"
+  const optionsText = (options) => options.map((o) => `${o.minutes} ${o.fits ? "✓" : "✗"}`).join(" · ");
 
-    try {
-      const plan = buildPlan(testCase.input, NOW);
-      const allItems = plan.days.flatMap((day) => day.items);
-      const mockCount = allItems.filter((item) => /mock interview/i.test(item.title)).length;
+  // Each prep day must fit inside the daily length, with no overlapping tasks.
+  function fitsDailyLength(plan) {
+    for (const day of plan.days) {
+      if (day.kind === "interview") continue;
+      const first = day.items[0].startMinutes;
+      let end = first;
+      for (const item of day.items) {
+        if (item.startMinutes < end) return `overlap on ${day.date}`;
+        end = item.startMinutes + item.minutes;
+      }
+      if (end - first > plan.dailyMinutes) return `${day.date} uses ${end - first} of ${plan.dailyMinutes} minutes`;
+    }
+    return "";
+  }
 
-      section.append(el("p", "heading", plan.heading));
-      section.append(el("p", "inputs",
-        "daysLeft = " + plan.daysLeft + " · " + daysText(plan.days.length) + " with tasks · " +
-        "Mock interviews: " + mockCount));
-      section.append(el("p", "note", plan.note ? "Note: " + plan.note : "Note: (none)"));
+  // ── Zone picker ──
+  const zoneSelect = document.getElementById("zone");
+  zoneSelect.append(new Option("This browser (" + BROWSER_ZONE + ")", BROWSER_ZONE));
+  for (const zone of ZONES) zoneSelect.append(new Option(zone, zone));
+  const requested = new URLSearchParams(location.search).get("tz");
+  if (requested && [...zoneSelect.options].some((o) => o.value === requested)) {
+    zoneSelect.value = requested;
+  }
+  zoneSelect.addEventListener("change", render);
 
-      for (const day of plan.days) {
-        const dayBox = el("div", "day");
-        const label = el("div", "day-label", formatDate(day.date) + "  ");
-        label.append(el("span", "kind", "(" + KIND_LABELS[day.kind] + ", " +
-                                         daysText(daysBetween(TODAY, day.date)) + " from today)"));
-        dayBox.append(label);
+  // ── Draw everything for the chosen zone ──
+  function render() {
+    const timeZone = zoneSelect.value;
+    const now = zonedDateTime(TODAY, NOW_MINUTES, timeZone);
+    let checked = 0;
+    let failed = 0;
 
-        const list = el("ul");
-        for (const item of day.items) {
-          const li = el("li");
-          li.append(el("span", "time",
-            formatTime(item.date, item.startMinutes) + "–" +
-            formatTime(item.date, item.startMinutes + item.minutes) + "  "));
-          li.append(el("strong", null, item.title));
-          li.append(el("span", "how", "  · reminder " + item.reminderMinutes + " min before"));
-          li.append(el("div", "how", item.how));
-          list.append(li);
+    // Adds one ✓/✗ line to a case's list of automatic checks.
+    const check = (list, label, ok, detail) => {
+      checked++;
+      if (!ok) failed++;
+      const li = el("li");
+      li.append(el("span", ok ? "pass" : "fail", ok ? "✓ " : "✗ "), label + (detail ? ": " + detail : ""));
+      list.append(li);
+    };
+
+    document.getElementById("intro").textContent =
+      "Pretend 'now' is 10:00 am on Monday 16 November 2026 in " + timeZone +
+      " (" + now.toISOString().replace(".000", "") + "). Each box shows the input, what we expect, " +
+      "automatic checks (✓/✗), and what buildPlan produced. Under each event: the UTC start written in the " +
+      ".ics file, and what a calendar set to " + timeZone + " would show for it.";
+
+    const container = document.getElementById("cases");
+    container.replaceChildren();
+
+    for (const testCase of CASES) {
+      const section = el("section", "case");
+      section.append(el("h2", null, testCase.name));
+      section.append(el("p", "inputs", "Input: " + JSON.stringify(testCase.input)));
+      section.append(el("p", "expect", "Expect: " + testCase.expect));
+      const checks = el("ul", "checks");
+      section.append(checks);
+
+      try {
+        // Cases that should be refused with an error.
+        if (testCase.expectError) {
+          const errors = validate(testCase.input, now, timeZone);
+          check(checks, "Error under " + testCase.expectError, Boolean(errors[testCase.expectError]),
+            errors[testCase.expectError] || "no error was given");
+          container.append(section);
+          continue;
         }
-        dayBox.append(list);
-        section.append(dayBox);
+
+        if (testCase.expectOptions) {
+          const actual = optionsText(sameDayOptions(testCase.input.interviewTime, now, timeZone));
+          check(checks, "Same-day options", actual === testCase.expectOptions,
+            actual === testCase.expectOptions ? actual : `got "${actual}", expected "${testCase.expectOptions}"`);
+        }
+
+        const plan = buildPlan(testCase.input, now, timeZone);
+
+        if (testCase.expectDays) {
+          const actual = idsOf(plan);
+          check(checks, "Tasks on each day", actual === testCase.expectDays,
+            actual === testCase.expectDays ? actual : `got "${actual}"\nexpected "${testCase.expectDays}"`);
+        }
+        const lengthProblem = fitsDailyLength(plan);
+        check(checks, "Each prep day fits in the daily length, no overlaps", !lengthProblem, lengthProblem);
+
+        const allItems = plan.days.flatMap((day) => day.items);
+        const mockCount = allItems.filter((item) => /mock interview/i.test(item.title)).length;
+        check(checks, "At most 2 mock interviews", mockCount <= 2, mockCount + " in this plan");
+
+        section.append(el("p", "heading", plan.heading));
+        section.append(el("p", "inputs",
+          (plan.sameDay
+            ? "Same-day prep: " + (plan.sameDayMinutes ? plan.sameDayMinutes + " min" : "none (no time)")
+            : `Daily length ${plan.dailyMinutes} min → up to ${plan.tier.maxTasks} task(s) a day, ` +
+              `aim for ${plan.tier.stories} stories` +
+              (plan.tier.short ? ", short tasks" : "") + (plan.tier.extraPractice ? ", plus extra practice" : "")) +
+          " · daysLeft = " + plan.daysLeft + " · Mock interviews: " + mockCount + " · zone: " + plan.timeZone));
+        section.append(el("p", "note", plan.note ? "Note: " + plan.note : "Note: (none)"));
+
+        for (const day of plan.days) {
+          const dayBox = el("div", "day");
+          const label = el("div", "day-label",
+            formatDate(day.date, { weekday: "short", day: "numeric", month: "short", year: "numeric" }) + "  ");
+          label.append(el("span", "kind", "(" + KIND_LABELS[day.kind] + ", " +
+                                           daysText(daysBetween(TODAY, day.date)) + " from today)"));
+          dayBox.append(label);
+
+          const list = el("ul", "items");
+          for (const item of day.items) {
+            const li = el("li");
+            li.append(el("span", "time",
+              formatMinutes(item.startMinutes) + "–" + formatMinutes(item.startMinutes + item.minutes) +
+              " (" + item.minutes + " min)  "));
+            li.append(el("strong", null, item.title));
+            li.append(el("span", "id", "  [" + item.id + "]"));
+            li.append(el("span", "how", "  · reminder " + item.reminderMinutes + " min before"));
+            li.append(el("div", "how", item.how));
+
+            // The calendar check: card time → UTC (as in the .ics) → back to the zone.
+            const start = zonedDateTime(item.date, item.startMinutes, timeZone);
+            const shows = calendarShows(start, timeZone);
+            const expectedDate = addDays(item.date, Math.floor(item.startMinutes / 1440));
+            const ok = shows.date === expectedDate && shows.time === formatMinutes(item.startMinutes);
+            checked++;
+            if (!ok) failed++;
+
+            const utcLine = el("div", "utc",
+              "UTC " + toIcsUtc(start) + " → calendar in " + timeZone + " shows " +
+              shows.date + " " + shows.time + " ");
+            utcLine.append(el("span", ok ? "pass" : "fail", ok ? "✓" : "✗ does not match the card"));
+            li.append(utcLine);
+            list.append(li);
+          }
+          dayBox.append(list);
+          section.append(dayBox);
+        }
+
+        // Calendar file: a download button, plus the raw text to read.
+        const button = el("button", null, "Download .ics (" + icsFileName(plan) + ")");
+        button.addEventListener("click", () => downloadIcs(plan));
+        section.append(button);
+
+        const details = el("details");
+        details.append(el("summary", null, "Show .ics text"));
+        details.append(el("pre", null, buildIcs(plan)));
+        section.append(details);
+      } catch (error) {
+        failed++;
+        section.append(el("p", "error", "ERROR: " + error.message));
       }
 
-      // Calendar file: a download button, plus the raw text to read.
-      const button = el("button", null, "Download .ics (" + icsFileName(plan) + ")");
-      button.addEventListener("click", () => downloadIcs(plan));
-      section.append(button);
-
-      const details = el("details");
-      details.append(el("summary", null, "Show .ics text"));
-      details.append(el("pre", null, buildIcs(plan)));
-      section.append(details);
-    } catch (error) {
-      section.append(el("p", "error", "ERROR: " + error.message));
+      container.append(section);
     }
 
-    container.append(section);
+    const summary = document.getElementById("summary");
+    summary.className = "summary " + (failed === 0 ? "pass" : "fail");
+    summary.textContent = failed === 0
+      ? `✓ ${timeZone}: all ${checked} checks pass.`
+      : `✗ ${timeZone}: ${failed} of ${checked} checks failed. Look for ✗ below.`;
   }
+
+  render();
 </script>
 </body>
 </html>

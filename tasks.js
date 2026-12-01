@@ -1,8 +1,18 @@
 // tasks.js — ALL the words the plan shows live in this one file.
 // Edit titles and "how" text here freely; no logic depends on the wording.
 //
-// {company} and {role} are placeholders: plan.js swaps in what the user typed.
+// Placeholders that plan.js fills in:
+//   {company}  {role}  what the user typed
+//   {stories}  how many STAR stories to aim for, e.g. "3–4" (SPEC 2.3)
+//
+// Each task can have two "how" lines:
+//   how       the normal version
+//   shortHow  a version sized for about 15 minutes, used when the user has
+//             15–29 minutes a day. If it's missing, "how" is used.
 // Keep each "how" to 1–2 short lines, as it appears on a small card.
+//
+// "id" is a short name the code and plan-check.html use to recognise a task.
+// Don't change ids without changing plan.js.
 
 const TASK_TEXT = {
   // The interview types offered in the form. "" means none was chosen (General).
@@ -14,132 +24,216 @@ const TASK_TEXT = {
     final: "Final round",
   },
 
-  // The main prep tasks, IN THE ORDER THEY APPEAR IN THE PLAN
-  // (research first, practice closest to the interview).
-  //
-  // Two numbers decide what is dropped when there are too few days:
+  // The main prep tasks, IN THE ORDER THEY APPEAR IN THE PLAN (SPEC 2.4).
   //   priority: 1 = never dropped, 2 = dropped if there is no room.
   //   rank:     the order priority-2 tasks are kept in (lower = kept first).
-  //             These match the numbers in the spec's task table.
-  // isMock: true marks a mock interview (the plan allows at most 2 in total).
+  //   isMock:   marks a mock interview (the plan allows at most 2 in total).
+  // "confirm" is special: it always goes on the first prep day and doesn't
+  // count toward the tasks-per-day limit (plan.js handles that).
   prep: [
     {
-      rank: 1, priority: 1,
+      id: "confirm", priority: 1, rank: 0,
+      title: "Confirm who you're meeting",
+      how: "Email the recruiter to ask for your interviewers' names and roles. It takes a minute; the reply may take a day.",
+    },
+    {
+      id: "research", priority: 1, rank: 1,
       title: "Research {company} and the {role} posting",
       how: "Read the posting and the company's site. Write down 3 things the role rewards.",
+      shortHow: "Skim the posting and pick 3 things the role rewards.",
     },
     {
-      rank: 7, priority: 2,
+      id: "product", priority: 2, rank: 8,
       title: "Use {company}'s product and note one thing you'd improve",
       how: "Spend 20 minutes as a real user. Note one thing you'd change and why.",
+      shortHow: "Try the product for 10 minutes and note one thing you'd change.",
     },
     {
-      rank: 2, priority: 1,
-      title: "Write 5–8 career stories in STAR form",
+      id: "stories", priority: 1, rank: 2,
+      title: "Write {stories} career stories in STAR form",
       how: "Situation, Task, Action, Result for each. Pick stories that show the 3 things the role rewards.",
+      shortHow: "Bullet points are enough: Situation, Task, Action, Result for each.",
     },
     {
-      rank: 3, priority: 1,
+      id: "intro", priority: 1, rank: 3,
       title: "Say \"Tell me about yourself\" out loud and time it",
       how: "Aim for about 2 minutes: where you are now, how you got here, why {role} at {company}.",
+      shortHow: "Say a 1-minute version out loud: now, how you got here, why {role} at {company}.",
     },
     {
-      rank: 4, priority: 1,
+      id: "lookup", priority: 2, rank: 7,
+      title: "Look up your interviewers",
+      how: "On LinkedIn: their role, how long they've been at {company}, and what they post about. No names yet? Use the team page or the posting.",
+      shortHow: "Check their LinkedIn: role, time at {company}, recent posts. No names yet? Use the team page.",
+    },
+    {
+      id: "questions", priority: 1, rank: 4,
       title: "Prepare 3 questions to ask the interviewer",
       how: "Ask about the team, what success looks like early on, and something from your research.",
+      shortHow: "Write down 3 questions; make one of them about something from your research.",
     },
     {
-      rank: 5, priority: 2,
+      id: "dread", priority: 2, rank: 5,
       title: "Prepare a short answer to the question you dread",
       how: "Write 3–4 honest sentences that end on what you learned. Say it out loud twice.",
+      shortHow: "Write 2–3 honest sentences that end on what you learned.",
     },
     {
-      rank: 6, priority: 2, isMock: true,
+      id: "mock", priority: 2, rank: 6, isMock: true,
       title: "Mock interview with a person",
       how: "Ask a friend to interview you for 20–30 minutes. Ask them for one thing to improve.",
+      shortHow: "Ask a friend for a 10-minute mock with your 3 likeliest questions.",
     },
   ],
 
-  // The 8th task: only added when an interview type is chosen. Always placed last.
+  // The last task: only added when an interview type is chosen.
   typeSpecific: {
     phone: {
-      rank: 8, priority: 2,
+      id: "type", priority: 2, rank: 9,
       title: "Practise a 2-minute pitch and your salary answer",
       how: "Phone screens are short: rehearse your pitch and a clear salary range out loud.",
+      shortHow: "Say your pitch and your salary range out loud once.",
     },
     behavioural: {
-      rank: 8, priority: 2,
+      id: "type", priority: 2, rank: 9,
       title: "Write 3 extra stories",
       how: "Cover conflict, failure and leadership, in STAR form, so you're not reusing one story.",
+      shortHow: "Write 1 extra story about a conflict or a failure, in STAR form.",
     },
     technical: {
-      rank: 8, priority: 2,
+      id: "type", priority: 2, rank: 9,
       title: "Technical practice",
       how: "Do 2 practice problems typical for {role}, explaining your thinking out loud.",
+      shortHow: "Do 1 practice problem, explaining your thinking out loud.",
     },
     final: {
-      rank: 8, priority: 2,
+      id: "type", priority: 2, rank: 9,
       title: "Prepare a 30-60-90 day plan for {role}",
       how: "One line each: what you'd learn, build and deliver in your first 3 months.",
     },
   },
 
-  // Used to fill spare days when there are more days than tasks.
-  // "Practise out loud" takes every other spare day. The days in between get
-  // "Another mock interview" until there are 2 mocks in the plan, then
-  // "Refine your stories".
+  // The rotation for spare days and extra practice (SPEC 2.6).
   spare: {
     practise: {
+      id: "practise",
       title: "Practise out loud",
-      how: "Say \"Tell me about yourself\" and 2–3 of your stories out loud. Time each one.",
+      how: "Say \"Tell me about yourself\" and 2–3 of your stories out loud. Record yourself and listen back once.",
+      shortHow: "Say one story out loud. Record yourself and listen back once.",
     },
     mock: {
-      isMock: true,
+      id: "mock2", isMock: true,
       title: "Another mock interview",
       how: "Run another 20–30 minute mock. Focus on the answer that felt weakest last time.",
+      shortHow: "Ask a friend for a quick 10-minute mock on your weakest answer.",
     },
     refine: {
+      id: "refine",
       title: "Refine your stories",
       how: "Re-read your stories, tighten each to about 2 minutes, and add a number where you can.",
+      shortHow: "Tighten one story to about 2 minutes and add a number.",
     },
   },
 
-  // 2 days left: only one prep day, so the four priority-1 tasks become two.
-  twoDaysLeft: [
-    {
+  // Combined tasks, used when the priority-1 tasks don't fit on their own,
+  // and on the one prep day when 2 days are left (SPEC 2.5, 2.6).
+  combined: {
+    research: {
+      id: "combinedResearch", priority: 1, rank: 1,
       title: "Research {company} and prepare 3 questions to ask",
       how: "Find 3 things the {role} role rewards, then write 3 questions based on them.",
+      shortHow: "Skim the posting for 3 things the role rewards; write 2 questions from them.",
     },
-    {
+    stories: {
+      id: "combinedStories", priority: 1, rank: 2,
       title: "Write your top stories and say \"Tell me about yourself\" out loud",
-      how: "Write 3 STAR stories, then practise a 2-minute intro out loud and time it.",
+      how: "Write {stories} STAR stories, then practise a 2-minute intro out loud and time it.",
+      shortHow: "Bullet-point 2 STAR stories, then say a 1-minute intro out loud.",
     },
-  ],
+  },
+
+  // 2 days left and only 1 task a day: everything in one task.
+  twoDaysOneTask: {
+    id: "merged",
+    title: "Write your top 2 stories, say \"Tell me about yourself\" out loud, and note 1 question to ask",
+    how: "Bullet-point 2 STAR stories, practise a 1–2 minute intro out loud, and write 1 question from the posting.",
+  },
 
   // 1 day left: one combined task today.
   oneDayLeft: {
+    id: "oneDay",
     title: "Quick prep: research, \"Tell me about yourself\" and logistics",
     how: "Skim {company}'s site, practise your intro out loud, then confirm the time and test your camera.",
   },
 
-  // The day before the interview (always included when there's room).
+  // The day before the interview.
   dayBefore: {
+    id: "dayBefore",
     title: "Logistics and rest",
     how: "Confirm the time and link, test camera and mic, choose clothes. No cramming; sleep early.",
   },
 
   // Interview day.
   checklist: {
-    title: "Interview morning checklist",
-    how: "Eat, drink water, review your top 3 stories once, join 5 minutes early.",
+    id: "checklist",
+    title: "Before your interview",
+    how: "Eat, drink water, review your top 3 stories once, join 5 minutes early. Nervous? That's normal. Take three slow breaths and think of it as excitement.",
   },
   interview: {
+    id: "interview",
     title: "Interview at {company}",
     how: "{role} interview. You've prepared for this. Good luck!",
   },
 
-  // Messages shown on the plan screen. {date} is filled in by plan.js.
+  // Same-day mode (SPEC 2.7): the steps for each amount of time.
+  // "minutes" is how long each step takes; they run back to back from now.
+  sameDay: {
+    15: [
+      { id: "confirmName", minutes: 1, title: "Confirm who you're meeting",
+        how: "Check the invite, or email the recruiter for your interviewer's name." },
+      { id: "lookupInterviewer", minutes: 5, title: "Look up your interviewer",
+        how: "Their LinkedIn: role, time at {company}, recent posts." },
+      { id: "aboutMe", minutes: 7, title: "Prepare your \"about me\" in 2–3 sentences",
+        how: "Where you are now, how you got here, and why {role} at {company}. Say it out loud once." },
+      { id: "strongQuestion", minutes: 2, title: "Pick one strong question to ask",
+        how: "For example: what does success look like in the first few months?" },
+    ],
+    30: [
+      { id: "keywords", minutes: 5, title: "Pick 5–7 keywords from the posting",
+        how: "Skills and words that repeat. Use them in your answers." },
+      { id: "oneStory", minutes: 10, title: "Prepare one STAR story",
+        how: "Your strongest example: Situation, Task, Action, Result, with a number if you can." },
+      { id: "sayIntro", minutes: 5, title: "Say \"Tell me about yourself\" out loud",
+        how: "Aim for 1–2 minutes. Time it once." },
+      { id: "oneQuestion", minutes: 3, title: "Pick one question to ask",
+        how: "One question about the team or the role." },
+      { id: "techCheck", minutes: 5, title: "Tech check",
+        how: "Test your camera, mic and link. Close other apps and silence your phone." },
+    ],
+    60: [
+      { id: "keywords", minutes: 5, title: "Pick 5–7 keywords from the posting",
+        how: "Skills and words that repeat. Use them in your answers." },
+      { id: "twoStories", minutes: 20, title: "Prepare two STAR stories",
+        how: "Pick two that match the keywords: Situation, Task, Action, Result." },
+      { id: "companyResearch", minutes: 10, title: "Company research",
+        how: "{company}'s site, recent news, and what they make or sell." },
+      { id: "practiseAnswers", minutes: 15, title: "Practise 2–3 answers out loud",
+        how: "\"Tell me about yourself\" plus your two stories. Record yourself and listen back once." },
+      { id: "questionsTech", minutes: 10, title: "Questions to ask and tech check",
+        how: "Write 2 questions, then test your camera, mic and link." },
+    ],
+  },
+
+  // In the calendar file, the same-day steps become one event with this title.
+  sameDayBlock: {
+    id: "sameDayBlock",
+    title: "Quick prep before your interview",
+  },
+
+  // Messages shown on the screen. {date} is filled in by plan.js.
   notes: {
     planStartsLater: "Your plan starts on {date}, two weeks before your interview. Nothing to do until then.",
+    notEnoughTime: "Not enough time before your interview.",
+    timePassed: "This time has already passed today.",
   },
 };

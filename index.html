@@ -51,9 +51,10 @@
         <p class="error" id="interviewType-error"></p>
       </div>
 
-      <fieldset class="field">
+      <!-- Shown when the interview is on a later day -->
+      <fieldset class="field" id="prep-field">
         <legend>Daily prep time <span class="optional">optional</span></legend>
-        <p class="hint" id="prep-hint">When each prep task goes in your calendar.</p>
+        <p class="hint" id="prep-hint">When you'll prepare each day, and for how long. More time a day means more tasks fit.</p>
         <div class="row">
           <div class="field">
             <label for="prepTime" class="sub-label">Start time</label>
@@ -69,11 +70,38 @@
               <option value="45" selected>45 minutes</option>
               <option value="60">1 hour</option>
               <option value="90">1½ hours</option>
+              <option value="120">2 hours</option>
             </select>
             <p class="error" id="prepMinutes-error"></p>
           </div>
         </div>
       </fieldset>
+
+      <!-- Shown instead when the interview is today (SPEC 2.7) -->
+      <fieldset class="field" id="sameday-field" hidden>
+        <legend>How much time can you spend preparing?</legend>
+        <p class="hint" id="sameday-hint">Your interview is today. The steps start from now.</p>
+        <!-- The three choices are drawn by app.js, so it can grey out the ones that don't fit -->
+        <div class="choices" id="sameDayMinutes" role="radiogroup" aria-describedby="sameday-hint"></div>
+        <p class="hint" id="sameday-none" hidden>There isn't time for prep steps before your interview. Your plan will show the interview checklist.</p>
+        <p class="error" id="sameDayMinutes-error"></p>
+      </fieldset>
+
+      <!-- Time zone: detected automatically; "Change" reveals a list of every zone. -->
+      <div class="field">
+        <p class="zone-summary">
+          <span id="zone-text"></span>
+          <button type="button" class="link-button" id="zone-change"
+                  aria-expanded="false" aria-controls="zone-picker">Change</button>
+        </p>
+        <div class="field" id="zone-picker" hidden>
+          <label for="timeZone">Time zone</label>
+          <p class="hint" id="zone-hint">All times above are in this zone. Pick the city nearest you with the same clock time.</p>
+          <!-- The options are filled in by app.js from the browser's list of time zones -->
+          <select id="timeZone" aria-describedby="zone-hint timeZone-error"></select>
+          <p class="error" id="timeZone-error"></p>
+        </div>
+      </div>
 
       <button type="submit" class="button primary full">Make my plan</button>
     </form>
@@ -82,6 +110,7 @@
   <!-- Screen 2: the plan (hidden until the form is sent) -->
   <section id="plan-screen" aria-labelledby="plan-heading" hidden>
     <h1 id="plan-heading" tabindex="-1"></h1>
+    <p class="zone-line" id="plan-zone"></p>
     <p class="note" id="plan-note" hidden></p>
 
     <div class="actions">
@@ -99,8 +128,6 @@
     <!-- One card per day, filled in by app.js -->
     <ol class="days" id="plan-days"></ol>
   </section>
-
-  <p class="timezone" id="timezone-note"></p>
 </main>
 
 <!-- Order matters: each file uses things defined in the ones above it. -->
