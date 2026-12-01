@@ -34,6 +34,7 @@ All times, including what counts as "today", are clock times in the chosen time 
 - **Interview day:** "Interview at [Company]", 1 hour at the interview time. Before it, a 15-minute checklist called "Before your interview", starting 1 hour before the interview: "Have water nearby, review your top 3 stories once, join 5 minutes early. **New:** Nervous? That's normal. Take three slow breaths and think of it as excitement."
   - The review part matches how many stories the plan prepared: 3 or more → "review your top 3 stories once"; 2 → "review your 2 stories once"; 1 → "review your story once".
   - 2 stories: the 1-day plan, the 2-day plan with 1 task a day, and the 15–29 minute tier. Same-day plans: see section 2.7.
+  - **New:** "Write 1–2 more stories" (section 2.6) adds at least 1, so a 15–29 minute plan with it says "review your top 3 stories once".
 - **Day before:** logistics and rest only. Confirm time and link, test camera and mic, choose clothes, no cramming, sleep early. At the daily prep time. **New:** the event lasts the daily length, but no more than 30 minutes.
 
 ### 2.3 Daily time budget (New)
@@ -48,9 +49,9 @@ The daily length decides how many tasks fit in a day and how many STAR stories t
 | 120 min or more | 3, plus extra practice | 6–8 |
 
 - The story task's title uses the matching number, for example "Write 3–4 career stories in STAR form".
-- When a day has more than one task, they share the daily length and run back to back. A stories task ("Write N career stories", or the combined stories task) gets about double the time of each other task. Every task is rounded down to whole 5 minutes. For example, 2 hours with stories and two other tasks: 60, 30 and 30 minutes; with Confirm first (5 minutes), 55, 25 and 25.
+- When a day has more than one task, they share the daily length and run back to back. A stories task ("Write N career stories", the combined stories task, or "Write 1–2 more stories") gets about double the time of each other task. Every task is rounded down to whole 5 minutes. For example, 2 hours with stories and two other tasks: 60, 30 and 30 minutes; with Confirm first (5 minutes), 55, 25 and 25.
 - A "short task" is the same task with a "how" line sized for about 15 minutes, for example research: "Skim the posting and pick 3 things the role rewards."
-- Extra practice: any prep day with room for another task gets the next spare-day task (section 2.6) as its last task.
+- Extra practice: any prep day with room for another task gets the next practice task (section 2.6) as its last task.
 
 ### 2.4 Prep tasks
 
@@ -91,8 +92,13 @@ When the interview is 3 days away or less, story tasks come before research ("se
 - Not enough room: keep every priority-1 task, then priority-2 tasks by rank while they fit.
 - **New:** if even the priority-1 tasks don't fit (short daily time and few days), they're paired into the two combined tasks from section 2.5: "stories + Tell me about yourself" and "research + look up your interviewers + questions".
 - **New:** 2 days left with a 1-task-per-day length: one task, "Write your top 2 stories, say 'Tell me about yourself' out loud, look up your interviewers, and note 1 question".
-- Spare days (and extra practice, section 2.3) take the next task from this rotation: "Practise out loud", then "Another mock interview", then "Practise out loud", then "Refine your stories", and so on, alternating. There are at most 2 mock interviews in the whole plan, and "Another mock interview" only comes after the plan's main mock interview; otherwise "Refine your stories" takes its turn.
-  - **New:** the "how" of "Practise out loud" includes "Record yourself and listen back once."
+- **Spare days** (days with no task left) are filled in this order:
+  1. **New:** "Write 1–2 more stories", when there are 7 or more prep days, so the story count grows with total time as well as daily time.
+  2. **New:** "Refine your stories", if at least one practice day comes after it, so people practise the improved versions.
+  3. Practice for the rest.
+- **Practice** (spare days and extra practice, section 2.3):
+  - **New:** four versions take turns, so the same one never comes twice in a row: "Practise out loud", "Practise your hardest question", "Practise with a timer", "Practise your stories in a new order". Each "how" includes "Record yourself and listen back once."
+  - The second practice slot after the plan's main mock interview is "Another mock interview". There are at most 2 mock interviews in the whole plan.
 - If today's prep time has already passed, today's tasks start 30 minutes from now, rounded up to the next 5 minutes. **New:** they never run past 10:30 pm:
   - Tasks that would end after 10:30 pm move to the start of the next day in the plan, ahead of that day's own tasks. That day may then run longer than the daily length.
   - If the next day is the day before the interview, the moved tasks go ahead of "Logistics and rest".

@@ -123,13 +123,42 @@ const TASK_TEXT = {
     },
   },
 
-  // The rotation for spare days and extra practice (SPEC 2.6).
+  // Spare days and extra practice (SPEC 2.6).
   spare: {
-    practise: {
-      id: "practise",
-      title: "Practise out loud",
-      how: "Say \"Tell me about yourself\" and 2–3 of your stories out loud. Record yourself and listen back once.",
-      shortHow: "Say one story out loud. Record yourself and listen back once.",
+    // Practice tasks take turns in this order, so long plans don't repeat
+    // the same one. Add or reorder versions freely.
+    practise: [
+      {
+        id: "practise",
+        title: "Practise out loud",
+        how: "Say \"Tell me about yourself\" and 2–3 of your stories out loud. Record yourself and listen back once.",
+        shortHow: "Say one story out loud. Record yourself and listen back once.",
+      },
+      {
+        id: "practiseHardest",
+        title: "Practise your hardest question",
+        how: "Pick the question you'd least like to get and answer it out loud three times. Record yourself and listen back once.",
+        shortHow: "Answer your hardest question out loud twice. Record yourself and listen back once.",
+      },
+      {
+        id: "practiseTimer",
+        title: "Practise with a timer",
+        how: "Answer 3 likely questions out loud, 2 minutes each, and stop when the timer ends. Record yourself and listen back once.",
+        shortHow: "Answer 2 likely questions out loud, 2 minutes each. Record yourself and listen back once.",
+      },
+      {
+        id: "practiseNewOrder",
+        title: "Practise your stories in a new order",
+        how: "Tell your stories in a different order than usual, so you can reach any of them quickly. Record yourself and listen back once.",
+        shortHow: "Tell 2 stories in a new order. Record yourself and listen back once.",
+      },
+    ],
+    // Takes the first spare day when there are 7 or more prep days.
+    moreStories: {
+      id: "moreStories",
+      title: "Write 1–2 more stories",
+      how: "Add 1–2 STAR stories for gaps: a failure, a conflict, or a skill from the posting you haven't covered yet.",
+      shortHow: "Add 1 STAR story for a gap: a failure, a conflict, or a skill you haven't covered.",
     },
     mock: {
       id: "mock2", isMock: true,

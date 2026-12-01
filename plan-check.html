@@ -272,16 +272,17 @@
     {
       name: "10 days left, 15 min a day (2–3 stories)",
       input: { ...base, interviewDate: addDays(TODAY, 10), prepMinutes: "15" },
-      expectDays: "confirm research | product | stories | intro | lookup | questions | dread | mock | practise | " +
+      expectDays: "confirm research | product | stories | intro | lookup | questions | dread | mock | moreStories | " +
                   "dayBefore | checklist interview",
       expectText: [
         "Write 2–3 career stories in STAR form — Bullet points are enough",
         "Research Fieldstone and the Senior PM posting — Skim the posting and pick 3 things the role rewards.",
-        "Practise out loud — Say one story out loud. Record yourself and listen back once.",
-        "review your 2 stories once",
+        "6:00 pm–6:15 pm Write 1–2 more stories — Add 1 STAR story for a gap",
+        "review your top 3 stories once",
       ],
       expect: "9 prep days, one short task each, so the stories task has its own day and its title says '2–3'. " +
-              "The spare day is 'Practise out loud' (short version). The checklist says 'review your 2 stories'.",
+              "9 prep days is 7 or more, so the one spare day is 'Write 1–2 more stories' (short version). " +
+              "2–3 stories plus at least 1 more makes 3, so the checklist says 'review your top 3 stories'.",
     },
     {
       name: "7 days left, 45 min a day (default)",
@@ -319,8 +320,9 @@
         ...base, company: "Smith, Jones & Co", role: "Data Engineer", interviewDate: addDays(TODAY, 10),
         interviewType: "technical", interviewTime: "14:30", prepTime: "07:30", prepMinutes: "120",
       },
-      expectDays: "confirm research practise | product refine | stories practise | intro refine | lookup practise | " +
-                  "questions refine | dread practise | mock refine | type practise | dayBefore | checklist interview",
+      expectDays: "confirm research practise | product practiseHardest | stories practiseTimer | " +
+                  "intro practiseNewOrder | lookup practise | questions practiseHardest | dread practiseTimer | " +
+                  "mock practiseNewOrder | type mock2 | dayBefore | checklist interview",
       expectText: [
         "10:30 am–10:35 am Confirm who you're meeting",
         "10:35 am–11:30 am Research Smith, Jones & Co and the Data Engineer posting",
@@ -328,8 +330,9 @@
         "7:30 am–8:50 am Write 6–8 career stories in STAR form",
         "Technical practice — Do 2 practice problems typical for Data Engineer",
       ],
-      expect: "One task a day, plus extra practice from the rotation. No 'Another mock interview': it may only come " +
-              "after the main mock (day 8), and day 8's turn falls on 'Refine'. Mock interviews: 1. " +
+      expect: "One task a day, plus extra practice. The four practice versions take turns, so none repeats on " +
+              "consecutive days. 'Another mock interview' only comes after the main mock (day 8), so it's on day 9. " +
+              "No spare days, so no 'Refine' or 'more stories'. Mock interviews: 2. " +
               "Day 1 is today and 7:30 am has already passed, so it starts 30 minutes from 'now': Confirm " +
               "10:30–10:35, then 55 + 55 minutes. From day 2, prep starts at 7:30 am (two 60-minute tasks; " +
               "on the stories day, stories 80 and practice 40). Company shown with its comma.",
@@ -381,15 +384,33 @@
       name: "20 days left (plan starts later, spare days)",
       input: { ...base, interviewDate: addDays(TODAY, 20) },
       expectDays: "confirm research | product | stories | intro | lookup | questions | dread | mock | " +
-                  "practise | mock2 | practise | refine | practise | dayBefore | checklist interview",
+                  "moreStories | refine | practise | mock2 | practiseHardest | dayBefore | checklist interview",
       expectText: [
+        "Write 1–2 more stories — Add 1–2 STAR stories for gaps",
+        "Refine your stories — Re-read your stories",
         "Practise out loud — Say \"Tell me about yourself\" and 2–3 of your stories out loud. " +
           "Record yourself and listen back once.",
-        "Refine your stories — Re-read your stories",
+        "Practise your hardest question — Pick the question you'd least like to get",
       ],
-      expect: "Note: 'Your plan starts on Sunday 22 November…'. All 8 tasks, then the spare-day rotation: " +
-              "Practise, Another mock, Practise, Refine, Practise. Mock interviews: 2. 'Practise out loud' says " +
-              "'Record yourself and listen back once.'",
+      expect: "Note: 'Your plan starts on Sunday 22 November…'. All 8 tasks, then 5 spare days in order: more " +
+              "stories, Refine (so practice uses the improved stories), then practice: Practise out loud, Another " +
+              "mock, Practise your hardest question. Mock interviews: 2.",
+    },
+    {
+      name: "11 days left (2 spare days: no room for Refine)",
+      input: { ...base, interviewDate: addDays(TODAY, 11) },
+      expectDays: "confirm research | product | stories | intro | lookup | questions | dread | mock | " +
+                  "moreStories | practise | dayBefore | checklist interview",
+      expectNoText: ["Refine your stories"],
+      expect: "10 prep days, 2 spare: 'Write 1–2 more stories', then 'Practise out loud'. Refine is left out, " +
+              "because no practice day would come after it.",
+    },
+    {
+      name: "12 days left (3 spare days: more stories, Refine, practice)",
+      input: { ...base, interviewDate: addDays(TODAY, 12) },
+      expectDays: "confirm research | product | stories | intro | lookup | questions | dread | mock | " +
+                  "moreStories | refine | practise | dayBefore | checklist interview",
+      expect: "11 prep days, 3 spare: more stories, then Refine, then practice, in that order.",
     },
 
     // ── Text and time zones ──
@@ -485,6 +506,15 @@
       if (used > plan.dailyMinutes) return `${day.date} uses ${used} of ${plan.dailyMinutes} minutes`;
     }
     return "";
+  }
+
+  // Practice tasks take turns: the same version never comes twice in a row (SPEC 2.6).
+  const PRACTICE_IDS = TASK_TEXT.spare.practise.map((t) => t.id);
+  function practiceRepeats(plan) {
+    const ids = plan.days.flatMap((day) => day.items.map((item) => item.id))
+      .filter((id) => PRACTICE_IDS.includes(id));
+    const repeat = ids.find((id, i) => i > 0 && id === ids[i - 1]);
+    return repeat ? `"${repeat}" twice in a row` : "";
   }
 
   // If "Confirm who you're meeting" is in the plan, looking up the interviewers
@@ -591,6 +621,8 @@
         const lengthProblem = fitsDailyLength(plan);
         check(checks, "Each prep day fits in the daily length, no overlaps", !lengthProblem, lengthProblem);
         check(checks, "Interviewers are looked up whenever Confirm is in the plan", lookupFollowsConfirm(plan));
+        const repeat = practiceRepeats(plan);
+        check(checks, "No practice task repeats twice in a row", !repeat, repeat);
 
         const allItems = plan.days.flatMap((day) => day.items);
         const mockCount = allItems.filter((item) => /mock interview/i.test(item.title)).length;

@@ -15,7 +15,8 @@ const SAME_DAY_DEFAULT = 30;
 const SAME_DAY_BUFFER = 10;        // same-day prep must end this many minutes before the interview
 const MIN_BREAK_MINUTES = 5;       // same day: shorter gaps than this don't get a "take a break" line
 const LATEST_END = 22 * 60 + 30;   // a late start today never runs past 10:30 pm (SPEC 2.6)
-const STORY_TASK_IDS = ["stories", "combinedStories"];   // get double time on their day (SPEC 2.3)
+const STORY_TASK_IDS = ["stories", "combinedStories", "moreStories"];   // get double time on their day (SPEC 2.3)
+const MORE_STORIES_FROM = 7;       // prep days needed before a spare day becomes "Write 1–2 more stories"
 const DEFAULTS = {
   interviewTime: "09:00",
   interviewType: "",               // "" = General (no type-specific task)
@@ -329,27 +330,44 @@ function keepLookupAfterConfirm(days, maxPerDay) {
   }
 }
 
-// Step 4: the spare-day rotation (SPEC 2.6): Practise out loud, then a mock
-// or "Refine your stories", alternating. At most MAX_MOCKS mocks in the plan,
-// and an extra mock only after the plan's main mock interview.
-function makeRotation(days) {
-  let mockCount = days.flat().filter((t) => t.isMock).length;
-  const mainMockDay = days.findIndex((day) => day.some((t) => t.isMock));
-  let practiseNext = true;
+// Step 4: fill the spare days (days with no task) and, for 2 hours or more a
+// day, add extra practice (SPEC 2.6). Spare days go in this order:
+//   1. "Write 1–2 more stories", if there are 7 or more prep days.
+//   2. "Refine your stories", if at least one practice day comes after it,
+//      so people practise the improved versions.
+//   3. Practice: the practice versions take turns, so none repeats twice in
+//      a row. The second practice slot after the main mock interview is
+//      "Another mock interview" (at most MAX_MOCKS mocks in the plan).
+// Extra practice uses step 3 only.
+function fillSpareDays(days, prepDays, tier) {
+  const spareDayCount = days.filter((day) => day.length === 0).length;
+  const spareFirst = [];
+  if (prepDays >= MORE_STORIES_FROM && spareDayCount > 0) spareFirst.push(TASK_TEXT.spare.moreStories);
+  if (spareDayCount - spareFirst.length >= 2) spareFirst.push(TASK_TEXT.spare.refine);
 
-  return (dayIndex) => {
-    let task;
-    if (practiseNext) {
-      task = TASK_TEXT.spare.practise;
-    } else if (mockCount < MAX_MOCKS && (mainMockDay === -1 || dayIndex > mainMockDay)) {
-      task = TASK_TEXT.spare.mock;
+  const mainMockDay = days.findIndex((day) => day.some((t) => t.isMock));
+  let mockCount = days.flat().filter((t) => t.isMock).length;
+  let practiceSlots = 0;
+  let nextVersion = 0;
+  const nextPractice = (dayIndex) => {
+    practiceSlots++;
+    const mockAllowed = mockCount < MAX_MOCKS && (mainMockDay === -1 || dayIndex > mainMockDay);
+    if (practiceSlots >= 2 && mockAllowed) {
       mockCount++;
-    } else {
-      task = TASK_TEXT.spare.refine;
+      return TASK_TEXT.spare.mock;
     }
-    practiseNext = !practiseNext;
-    return task;
+    const versions = TASK_TEXT.spare.practise;
+    return versions[nextVersion++ % versions.length];
   };
+
+  let spareUsed = 0;
+  days.forEach((day, i) => {
+    if (day.length === 0) {
+      day.push(spareUsed < spareFirst.length ? spareFirst[spareUsed] : nextPractice(i));
+      spareUsed++;
+    }
+    if (tier.extraPractice && day.length < tier.maxTasks) day.push(nextPractice(i));
+  });
 }
 
 // "Confirm who you're meeting" is always in a multi-day plan, so "Look up
@@ -366,14 +384,7 @@ function fitTasks(tasks, prepDays, tier) {
   const kept = keepLookupInPlan(chooseTasks(tasks, prepDays * tier.maxTasks));
   const days = spreadOverDays(kept, prepDays, tier.maxTasks);
   keepLookupAfterConfirm(days, tier.maxTasks);
-
-  // Fill empty days from the rotation. With "extra practice" (120+ minutes),
-  // every day with room also gets one rotation task at the end.
-  const nextSpare = makeRotation(days);
-  days.forEach((day, i) => {
-    if (day.length === 0) day.push(nextSpare(i));
-    if (tier.extraPractice && day.length < tier.maxTasks) day.push(nextSpare(i));
-  });
+  fillSpareDays(days, prepDays, tier);
   return days;
 }
 
@@ -537,7 +548,7 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
       } else {
         groups = [[TASK_TEXT.combined.stories, TASK_TEXT.combined.research]];
       }
-      if (tier.extraPractice) groups[0].push(TASK_TEXT.spare.practise);
+      if (tier.extraPractice) groups[0].push(TASK_TEXT.spare.practise[0]);
     } else {
       // The task list in plan order, without "confirm" (it's added below).
       let tasks = TASK_TEXT.prep.filter((t) => t.id !== "confirm");
@@ -553,6 +564,9 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
         tasks.splice(tasks.findIndex((t) => t.id === "research"), 0, stories);
       }
       groups = fitTasks(tasks, prepDays, tier);
+
+      // "Write 1–2 more stories" grows the story count (SPEC 2.2, 2.6).
+      if (groups.flat().some((t) => t.id === "moreStories")) review = reviewFor(tier.storyCount + 1);
     }
 
     // "Confirm who you're meeting" always starts the first prep day.
