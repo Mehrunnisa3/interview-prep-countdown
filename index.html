@@ -45,10 +45,11 @@
       </div>
 
       <div class="field">
-        <label for="interviewType">Interview type <span class="optional">optional</span></label>
+        <label for="interviewStage">Which stage is this interview? <span class="optional">optional</span></label>
         <!-- The options are filled in by app.js from tasks.js -->
-        <select id="interviewType" aria-describedby="interviewType-error"></select>
-        <p class="error" id="interviewType-error"></p>
+        <select id="interviewStage" aria-describedby="stage-hint interviewStage-error"></select>
+        <p class="hint" id="stage-hint">Not sure? Pick the closest. Your invite email usually says who you're meeting.</p>
+        <p class="error" id="interviewStage-error"></p>
       </div>
 
       <!-- Shown when the interview is on a later day -->

@@ -15,13 +15,16 @@
 // Don't change ids without changing plan.js.
 
 const TASK_TEXT = {
-  // The interview types offered in the form. "" means none was chosen (General).
-  interviewTypes: {
-    "": "General",
-    phone: "Phone screen",
-    behavioural: "Behavioural",
-    technical: "Technical",
+  // "Which stage is this interview?" options in the form (SPEC 1, 2.8).
+  // "" means the question was skipped: the plan stays standard.
+  interviewStages: {
+    "": "Choose one",
+    phone: "First round / Phone screen",
+    manager: "Hiring manager interview",
+    technical: "Skills test / Technical round",
+    panel: "Team or panel interview",
     final: "Final round",
+    unsure: "Not sure",
   },
 
   // The main prep tasks, IN THE ORDER THEY APPEAR IN THE PLAN (SPEC 2.4).
@@ -96,31 +99,80 @@ const TASK_TEXT = {
     },
   ],
 
-  // The last task: only added when an interview type is chosen.
-  typeSpecific: {
-    phone: {
-      id: "type", priority: 2, rank: 9,
-      title: "Practise a 2-minute pitch and your salary answer",
-      how: "Phone screens are short: rehearse your pitch and a clear salary range out loud.",
-      shortHow: "Say your pitch and your salary range out loud once.",
-    },
-    behavioural: {
-      id: "type", priority: 2, rank: 9,
-      title: "Write 3 extra stories",
-      how: "Cover conflict, failure and leadership, in STAR form, so you're not reusing one story.",
-      shortHow: "Write 1 extra story about a conflict or a failure, in STAR form.",
-    },
-    technical: {
-      id: "type", priority: 2, rank: 9,
-      title: "Technical practice",
-      how: "Do 2 practice problems typical for {role}, explaining your thinking out loud.",
-      shortHow: "Do 1 practice problem, explaining your thinking out loud.",
-    },
-    final: {
-      id: "type", priority: 2, rank: 9,
-      title: "Prepare a 30-60-90 day plan for {role}",
-      how: "One line each: what you'd learn, build and deliver in your first 3 months.",
-    },
+  // Extra tasks for each interview stage (SPEC 2.8). They go before the mock
+  // interview. Ranks 4.1, 4.2… keep them ahead of the other priority-2 tasks
+  // (the question you dread is rank 5) when there isn't room for everything.
+  stageTasks: {
+    phone: [
+      {
+        id: "whyCompany", priority: 2, rank: 4.1,
+        title: "Prepare your \"why {company}\" answer",
+        how: "Two or three reasons that are specific to {company}: its product, its mission, or the team. Say it out loud once.",
+        shortHow: "Write 2 reasons that are specific to {company}.",
+      },
+      {
+        id: "salary", priority: 2, rank: 4.2,
+        title: "Prepare your salary expectations",
+        how: "Check typical pay for {role} in your area, pick a range, and practise saying it in one calm sentence.",
+        shortHow: "Pick a salary range and practise saying it in one sentence.",
+      },
+    ],
+    technical: [
+      {
+        id: "skillsPractice", priority: 2, rank: 4.1,
+        title: "Practise the kind of problem this role tests",
+        how: "For example coding for engineers, data questions for analysts, a case for product roles, or a role-play for customer support. Explain your thinking out loud.",
+        shortHow: "Do one practice problem like the ones this role tests, explaining your thinking out loud.",
+      },
+    ],
+    panel: [
+      {
+        id: "teamworkExamples", priority: 2, rank: 4.1,
+        title: "Prepare examples of working with others",
+        how: "Pick 2 stories about teamwork: a disagreement you worked through, and a time you helped someone else succeed.",
+        shortHow: "Pick 1 story about working through a disagreement with a teammate.",
+      },
+      {
+        id: "teammateQuestions", priority: 2, rank: 4.2,
+        title: "Prepare questions for your future teammates",
+        how: "Ask how the team works day to day, how they share work, and what they enjoy about it.",
+        shortHow: "Write 2 questions about how the team works day to day.",
+      },
+    ],
+    final: [
+      {
+        id: "plan306090", priority: 2, rank: 4.1,
+        title: "Prepare a 30-60-90 day plan",
+        how: "One line each: what you'd learn, build and deliver in your first 3 months as {role}.",
+      },
+      {
+        id: "leaderQuestions", priority: 2, rank: 4.2,
+        title: "Prepare questions for senior leaders",
+        how: "Ask about the company's direction, the team's biggest challenge this year, and how success is measured.",
+        shortHow: "Write 2 questions about direction and how success is measured.",
+      },
+      {
+        id: "consistency", priority: 2, rank: 4.3,
+        title: "Keep your examples and numbers consistent with earlier rounds",
+        how: "Re-read your notes from earlier rounds, so the stories and numbers you give match what you said before.",
+        shortHow: "Skim your notes from earlier rounds so your numbers match.",
+      },
+      {
+        id: "salaryTalk", priority: 2, rank: 4.4,
+        title: "Prepare for a salary conversation",
+        how: "Know your range and the lowest offer you'd accept, and practise saying your range calmly.",
+        shortHow: "Write down your range and practise saying it once.",
+      },
+    ],
+  },
+
+  // First round / Phone screen: the 2-minute pitch takes the place of
+  // "Tell me about yourself" (SPEC 2.8).
+  phonePitch: {
+    id: "pitch", priority: 1, rank: 3,
+    title: "Practise a 2-minute pitch out loud and time it",
+    how: "Who you are, what you do best, and why this role. Keep it under 2 minutes.",
+    shortHow: "Say a 1-minute version out loud: who you are and why this role.",
   },
 
   // Spare days and extra practice (SPEC 2.6).
@@ -287,5 +339,7 @@ const TASK_TEXT = {
     timePassed: "This time has already passed today.",
     // Same day: shown after the last step when there's a gap before the checklist.
     breakUntil: "You're done preparing at {end}. Take a break until {start}.",
+    // "Not sure" stage: added to "Confirm who you're meeting" (SPEC 2.8).
+    askWhatRoundIncludes: "Also ask what this round includes.",
   },
 };

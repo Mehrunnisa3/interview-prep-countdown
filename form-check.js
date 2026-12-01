@@ -34,6 +34,15 @@
   check("Length options include 2 hours",
     [...$("prepMinutes").options].some((o) => o.value === "120"));
   const labelOf = (id) => document.querySelector(`label[for="${id}"]`).textContent.trim();
+  check("Stage question is asked, marked optional, with its helper text",
+    labelOf("interviewStage").startsWith("Which stage is this interview?") &&
+    $("stage-hint").textContent === "Not sure? Pick the closest. Your invite email usually says who you're meeting.");
+  const stageLabels = [...$("interviewStage").options].map((o) => o.text);
+  check("Stage options are the six stages (after 'Choose one')",
+    JSON.stringify(stageLabels.slice(1)) === JSON.stringify(["First round / Phone screen",
+      "Hiring manager interview", "Skills test / Technical round", "Team or panel interview",
+      "Final round", "Not sure"]) && $("interviewStage").value === "",
+    stageLabels.join(" | "));
   check("Daily prep labels ask 'What time of day?' and 'How long can you prepare each day?'",
     labelOf("prepTime") === "What time of day?" && labelOf("prepMinutes") === "How long can you prepare each day?",
     `"${labelOf("prepTime")}" / "${labelOf("prepMinutes")}"`);

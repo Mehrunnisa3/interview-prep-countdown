@@ -12,7 +12,7 @@
 | Interview time | No | Used for the interview event itself. **New:** if the interview is today, the time must still be ahead | 9:00 am |
 | Company | Yes | 1–80 characters | — |
 | Role | Yes | 1–80 characters | — |
-| Interview type | No | General, Phone screen, Behavioural, Technical, Final round | General |
+| **New** Interview stage | No | "Which stage is this interview?" First round / Phone screen, Hiring manager interview, Skills test / Technical round, Team or panel interview, Final round, Not sure. Helper text under it: "Not sure? Pick the closest. Your invite email usually says who you're meeting." Replaces "Interview type" (section 2.8) | Skipped: the standard plan |
 | Daily prep time | No | Two questions: "What time of day?" and "How long can you prepare each day?" **New:** the length is the total time the user can spend each day, and it decides how much fits in a day (section 2.3). Lengths: 15, 30, 45 min, 1 h, 1½ h, **New:** 2 h | 6:00 pm, 45 min |
 | **New** Same-day prep time | Only when the interview is today | Replaces Daily prep time: "How much time can you spend preparing?" 15, 30 or 60 min (section 2.7) | 30 min |
 | Time zone | No | Detected from the device and shown above the button. "Change" lists every time zone the browser knows, grouped by region, with current city names and UTC offsets | The device's zone |
@@ -51,7 +51,7 @@ The daily length decides how many tasks fit in a day and how many STAR stories t
 - The story task's title uses the matching number, for example "Write 3–4 career stories in STAR form".
 - When a day has more than one task, they share the daily length and run back to back. A stories task ("Write N career stories", the combined stories task, or "Write 1–2 more stories") gets about double the time of each other task. Every task is rounded down to whole 5 minutes. For example, 2 hours with stories and two other tasks: 60, 30 and 30 minutes; with Confirm first (5 minutes), 55, 25 and 25.
 - A "short task" is the same task with a "how" line sized for about 15 minutes, for example research: "Skim the posting and pick 3 things the role rewards."
-- Extra practice: any prep day with room for another task gets the next practice task (section 2.6) as its last task.
+- Extra practice: any prep day with room for another task gets the next practice task (section 2.6) as its last task. **New:** only from the day of the stories task onwards, so nobody practises stories they haven't written yet. Earlier days keep their single task, which gets the whole daily time.
 
 ### 2.4 Prep tasks
 
@@ -68,7 +68,7 @@ In plan order. Priority 1 = never dropped. Rank = the order priority-2 tasks are
 | 7 | Prepare 3 questions to ask the interviewer | 1 | 4 |
 | 8 | Prepare a short answer to the question you dread | 2 | 5 |
 | 9 | Mock interview with a person | 2 | 6 |
-| 10 | Type-specific, only if a type is chosen. Technical: technical practice. Behavioural: 3 extra stories. Phone screen: a 2-minute pitch and your salary answer. Final round: a 30-60-90 day plan | 2 | 9 |
+| — | **New** Stage tasks, only for some interview stages (section 2.8). They go before the mock interview | 2 | 4.1, 4.2, … |
 
 Placing the new tasks:
 
@@ -98,7 +98,7 @@ When the interview is 3 days away or less, story tasks come before research ("se
   3. Practice for the rest.
 - **Practice** (spare days and extra practice, section 2.3):
   - **New:** four versions take turns, so the same one never comes twice in a row: "Practise out loud", "Practise your hardest question", "Practise with a timer", "Practise your stories in a new order". Each "how" includes "Record yourself and listen back once."
-  - The second practice slot after the plan's main mock interview is "Another mock interview". There are at most 2 mock interviews in the whole plan.
+  - The second practice slot after the plan's main mock interview is "Another mock interview". There are at most 2 mock interviews in the whole plan. If the main mock is on the last prep day, there's no slot after it, so no extra mock.
 - If today's prep time has already passed, today's tasks start 30 minutes from now, rounded up to the next 5 minutes. **New:** they never run past 10:30 pm:
   - Tasks that would end after 10:30 pm move to the start of the next day in the plan, ahead of that day's own tasks. That day may then run longer than the daily length.
   - If the next day is the day before the interview, the moved tasks go ahead of "Logistics and rest".
@@ -151,6 +151,24 @@ When the interview is today, the form asks "How much time can you spend preparin
 - If there are 5 minutes or more between the last step and the checklist, a line after the last step says: "You're done preparing at [time]. Take a break until [time]." It's on screen only, not in the calendar file.
 - Calendar export is optional: the plan screen still offers "Add to calendar", as a secondary button. The file holds one event for the whole prep block, with the steps listed in its notes, plus the checklist and the interview.
 - If today's interview time has already passed: error under Interview time, "This time has already passed today."
+
+### 2.8 Interview stage (New)
+
+The optional question "Which stage is this interview?" shapes the plan. It applies to plans with 3 or more days left; the 1- and 2-day combined tasks and the same-day lists stay the same (except for "Not sure", below).
+
+| Stage | Effect on the plan |
+| --- | --- |
+| Skipped | The standard plan |
+| Hiring manager interview | The standard plan |
+| First round / Phone screen | A lighter plan: no "Use the product", "question you dread" or mock interview (and no extra mock on spare days). "Practise a 2-minute pitch out loud and time it" replaces "Tell me about yourself". Stories: "Write 1–2 career stories". Adds "Prepare your 'why [Company]' answer" and "Prepare your salary expectations" |
+| Skills test / Technical round | Adds "Practise the kind of problem this role tests: for example coding for engineers, data questions for analysts, a case for product roles, or a role-play for customer support. Explain your thinking out loud." |
+| Team or panel interview | Adds "Prepare examples of working with others" and "Prepare questions for your future teammates" |
+| Final round | Adds "Prepare a 30-60-90 day plan", "Prepare questions for senior leaders", "Keep your examples and numbers consistent with earlier rounds" and "Prepare for a salary conversation" |
+| Not sure | The standard plan. "Confirm who you're meeting" adds: "Also ask what this round includes." (This also applies to the same-day "Confirm who you're meeting" step.) |
+
+- Stage tasks are priority 2, ranked 4.1, 4.2, … in the order above. That keeps them ahead of the other priority-2 tasks ("question you dread" is rank 5) when there isn't room for everything.
+- Stage tasks are placed before the mock interview, or at the end of the task list if there is no mock.
+- First round / Phone screen aims for 1–2 stories, so the checklist counts 1 ("review your story once"), or 2 with "Write 1–2 more stories".
 
 ## 3. Screens
 

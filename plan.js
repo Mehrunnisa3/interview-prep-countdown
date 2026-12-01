@@ -19,7 +19,7 @@ const STORY_TASK_IDS = ["stories", "combinedStories", "moreStories"];   // get d
 const MORE_STORIES_FROM = 7;       // prep days needed before a spare day becomes "Write 1–2 more stories"
 const DEFAULTS = {
   interviewTime: "09:00",
-  interviewType: "",               // "" = General (no type-specific task)
+  interviewStage: "",              // "" = question skipped: the standard plan
   prepTime: "18:00",
   prepMinutes: 45,
 };
@@ -33,6 +33,24 @@ const TIERS = [
   { from: 60,  maxTasks: 2, stories: "5–6", storyCount: 5, short: false, extraPractice: false },
   { from: 120, maxTasks: 3, stories: "6–8", storyCount: 6, short: false, extraPractice: true },
 ];
+
+// How each interview stage changes the plan (SPEC 2.8). The extra tasks
+// themselves are in TASK_TEXT.stageTasks.
+//   drop:       task ids left out of the plan
+//   pitch:      the 2-minute pitch takes the place of "Tell me about yourself"
+//   stories:    a fixed story target instead of the daily-time one
+//   extraMock:  false = no "Another mock interview" on spare days
+//   askWhatRoundIncludes: add "Also ask what this round includes." to Confirm
+const STAGES = {
+  "":        {},                                       // skipped: standard plan
+  manager:   {},                                       // the standard plan
+  phone:     { drop: ["product", "dread", "mock"], pitch: true,
+               stories: "1–2", storyCount: 1, extraMock: false },
+  technical: {},
+  panel:     {},
+  final:     {},
+  unsure:    { askWhatRoundIncludes: true },
+};
 
 // How the checklist's review line matches the number of stories prepared.
 function reviewFor(storyCount) {
@@ -234,8 +252,8 @@ function validate(input, now = new Date(), timeZone = browserTimeZone()) {
   if (input.prepTime && timeToMinutes(input.prepTime) === null) {
     errors.prepTime = "Pick a valid time.";
   }
-  if (input.interviewType && !(input.interviewType in TASK_TEXT.typeSpecific)) {
-    errors.interviewType = "Choose one of the listed types.";
+  if (input.interviewStage && !(input.interviewStage in STAGES)) {
+    errors.interviewStage = "Choose one of the listed stages.";
   }
   if (input.prepMinutes !== undefined && input.prepMinutes !== "") {
     const mins = Number(input.prepMinutes);
@@ -270,7 +288,7 @@ function validate(input, now = new Date(), timeZone = browserTimeZone()) {
 // Each combined task takes the place of the first of its pair.
 function pairPriorityOne(tasks) {
   return tasks
-    .filter((task) => !["intro", "questions"].includes(task.id))
+    .filter((task) => !["intro", "pitch", "questions"].includes(task.id))
     .map((task) => {
       if (task.id === "stories") return TASK_TEXT.combined.stories;
       if (task.id === "research") return TASK_TEXT.combined.research;
@@ -338,20 +356,24 @@ function keepLookupAfterConfirm(days, maxPerDay) {
 //   3. Practice: the practice versions take turns, so none repeats twice in
 //      a row. The second practice slot after the main mock interview is
 //      "Another mock interview" (at most MAX_MOCKS mocks in the plan).
-// Extra practice uses step 3 only.
-function fillSpareDays(days, prepDays, tier) {
+// Extra practice uses step 3 only, and only from the day of the stories task
+// onwards, so nobody practises stories they haven't written yet.
+// extraMock: false (First round / Phone screen) means no extra mock interview.
+function fillSpareDays(days, prepDays, tier, extraMock = true) {
   const spareDayCount = days.filter((day) => day.length === 0).length;
   const spareFirst = [];
   if (prepDays >= MORE_STORIES_FROM && spareDayCount > 0) spareFirst.push(TASK_TEXT.spare.moreStories);
   if (spareDayCount - spareFirst.length >= 2) spareFirst.push(TASK_TEXT.spare.refine);
 
+  const storiesDay = days.findIndex((day) => day.some((t) => STORY_TASK_IDS.includes(t.id)));
   const mainMockDay = days.findIndex((day) => day.some((t) => t.isMock));
   let mockCount = days.flat().filter((t) => t.isMock).length;
   let practiceSlots = 0;
   let nextVersion = 0;
   const nextPractice = (dayIndex) => {
     practiceSlots++;
-    const mockAllowed = mockCount < MAX_MOCKS && (mainMockDay === -1 || dayIndex > mainMockDay);
+    const mockAllowed = extraMock && mockCount < MAX_MOCKS &&
+      (mainMockDay === -1 || dayIndex > mainMockDay);
     if (practiceSlots >= 2 && mockAllowed) {
       mockCount++;
       return TASK_TEXT.spare.mock;
@@ -366,7 +388,7 @@ function fillSpareDays(days, prepDays, tier) {
       day.push(spareUsed < spareFirst.length ? spareFirst[spareUsed] : nextPractice(i));
       spareUsed++;
     }
-    if (tier.extraPractice && day.length < tier.maxTasks) day.push(nextPractice(i));
+    if (tier.extraPractice && day.length < tier.maxTasks && i >= storiesDay) day.push(nextPractice(i));
   });
 }
 
@@ -380,11 +402,11 @@ function keepLookupInPlan(kept) {
   return kept.map((t) => (t.id === "questions" ? { ...t, ...t.withLookup } : t));
 }
 
-function fitTasks(tasks, prepDays, tier) {
+function fitTasks(tasks, prepDays, tier, extraMock = true) {
   const kept = keepLookupInPlan(chooseTasks(tasks, prepDays * tier.maxTasks));
   const days = spreadOverDays(kept, prepDays, tier.maxTasks);
   keepLookupAfterConfirm(days, tier.maxTasks);
-  fillSpareDays(days, prepDays, tier);
+  fillSpareDays(days, prepDays, tier, extraMock);
   return days;
 }
 
@@ -422,7 +444,7 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
     company: input.company.trim(),
     role: input.role.trim(),
     interviewTime: input.interviewTime || DEFAULTS.interviewTime,
-    interviewType: input.interviewType || DEFAULTS.interviewType,
+    interviewStage: input.interviewStage || DEFAULTS.interviewStage,
     prepTime: input.prepTime || DEFAULTS.prepTime,
     prepMinutes: Number(input.prepMinutes) || DEFAULTS.prepMinutes,
   };
@@ -434,10 +456,16 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
   const prepStart = timeToMinutes(form.prepTime);
   const interviewStart = timeToMinutes(form.interviewTime);
   const tier = tierFor(form.prepMinutes);
+  const stage = STAGES[form.interviewStage];
+
+  // How many stories to aim for: from the daily time, unless the stage sets
+  // its own (First round / Phone screen: 1–2).
+  const storiesText = stage.stories || tier.stories;
+  const storyCount = stage.storyCount ?? tier.storyCount;
 
   // What the "Before your interview" checklist asks the user to review. It
   // matches how many stories the plan prepared (SPEC 2.2); set below.
-  let review = reviewFor(tier.storyCount);
+  let review = reviewFor(storyCount);
 
   // Swap the placeholders for the real values. We pass a function rather
   // than a plain string because in a plain replacement string, "$&" and
@@ -445,8 +473,13 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
   const fill = (text) => text
     .replaceAll("{company}", () => form.company)
     .replaceAll("{role}", () => form.role)
-    .replaceAll("{stories}", () => tier.stories)
+    .replaceAll("{stories}", () => storiesText)
     .replaceAll("{review}", () => review);
+
+  // "Not sure" adds "Also ask what this round includes." to Confirm (SPEC 2.8).
+  const withRoundQuestion = (text) => (stage.askWhatRoundIncludes
+    ? { ...text, how: `${text.how} ${TASK_TEXT.notes.askWhatRoundIncludes}` }
+    : text);
 
   // Make one calendar event from a TASK_TEXT entry. Short days use the
   // short "how" when there is one (SPEC 2.3).
@@ -529,7 +562,7 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
     if (first.items.length === 0) days.shift();      // nothing left today
   };
 
-  const confirmTask = TASK_TEXT.prep.find((t) => t.id === "confirm");
+  const confirmTask = withRoundQuestion(TASK_TEXT.prep.find((t) => t.id === "confirm"));
   const days = [];
   let sameDayMinutes = null;
 
@@ -550,10 +583,15 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
       }
       if (tier.extraPractice) groups[0].push(TASK_TEXT.spare.practise[0]);
     } else {
-      // The task list in plan order, without "confirm" (it's added below).
-      let tasks = TASK_TEXT.prep.filter((t) => t.id !== "confirm");
-      const typeTask = TASK_TEXT.typeSpecific[form.interviewType];
-      if (typeTask) tasks.push(typeTask);
+      // The task list in plan order, without "confirm" (it's added below),
+      // shaped by the interview stage (SPEC 2.8).
+      let tasks = TASK_TEXT.prep.filter((t) => t.id !== "confirm" && !(stage.drop || []).includes(t.id));
+      if (stage.pitch) tasks = tasks.map((t) => (t.id === "intro" ? TASK_TEXT.phonePitch : t));
+
+      // Stage tasks go before the mock interview, or at the end if there's none.
+      const stageTasks = TASK_TEXT.stageTasks[form.interviewStage] || [];
+      const mockIndex = tasks.findIndex((t) => t.isMock);
+      tasks.splice(mockIndex === -1 ? tasks.length : mockIndex, 0, ...stageTasks);
 
       // 3 days or less: stories before research (SPEC 2.5). Research hasn't
       // happened yet, so the stories "how" points to the job posting instead.
@@ -563,10 +601,10 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
         tasks = tasks.filter((t) => t !== original);
         tasks.splice(tasks.findIndex((t) => t.id === "research"), 0, stories);
       }
-      groups = fitTasks(tasks, prepDays, tier);
+      groups = fitTasks(tasks, prepDays, tier, stage.extraMock !== false);
 
       // "Write 1–2 more stories" grows the story count (SPEC 2.2, 2.6).
-      if (groups.flat().some((t) => t.id === "moreStories")) review = reviewFor(tier.storyCount + 1);
+      if (groups.flat().some((t) => t.id === "moreStories")) review = reviewFor(storyCount + 1);
     }
 
     // "Confirm who you're meeting" always starts the first prep day.
@@ -593,7 +631,8 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
       sameDayMinutes = option.minutes;
       let t = roundUpTo5(nowMinutes);
       for (const step of TASK_TEXT.sameDay[option.minutes]) {
-        items.push(makeItem("step", step, today, t, step.minutes, 0));
+        const text = step.id === "confirmName" ? withRoundQuestion(step) : step;
+        items.push(makeItem("step", text, today, t, step.minutes, 0));
         t += step.minutes;
       }
       prepEnd = t;
@@ -654,6 +693,8 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
     heading: `${form.company} · ${form.role} · ${countdown}`,
     note,
     timeZone,
+    interviewStage: form.interviewStage,
+    storiesText,
     company: form.company,
     interviewDate: form.interviewDate,
     planStartDate,

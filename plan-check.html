@@ -315,27 +315,27 @@
               "2 days after Confirm. Day 1: 5 + 25 + 25. Day 2: stories get double time, 40 + 20.",
     },
     {
-      name: "10 days left, Technical, 2 hours a day (extra practice)",
+      name: "10 days left, Skills test / Technical round, 2 hours a day (extra practice)",
       input: {
         ...base, company: "Smith, Jones & Co", role: "Data Engineer", interviewDate: addDays(TODAY, 10),
-        interviewType: "technical", interviewTime: "14:30", prepTime: "07:30", prepMinutes: "120",
+        interviewStage: "technical", interviewTime: "14:30", prepTime: "07:30", prepMinutes: "120",
       },
-      expectDays: "confirm research practise | product practiseHardest | stories practiseTimer | " +
-                  "intro practiseNewOrder | lookup practise | questions practiseHardest | dread practiseTimer | " +
-                  "mock practiseNewOrder | type mock2 | dayBefore | checklist interview",
+      expectDays: "confirm research | product | stories practise | intro practiseHardest | lookup practiseTimer | " +
+                  "questions practiseNewOrder | dread practise | skillsPractice practiseHardest | mock practiseTimer | " +
+                  "dayBefore | checklist interview",
       expectText: [
         "10:30 am–10:35 am Confirm who you're meeting",
-        "10:35 am–11:30 am Research Smith, Jones & Co and the Data Engineer posting",
-        "7:30 am–8:30 am Use Smith, Jones & Co's product",
+        "10:35 am–12:30 pm Research Smith, Jones & Co and the Data Engineer posting",
+        "7:30 am–9:30 am Use Smith, Jones & Co's product",
         "7:30 am–8:50 am Write 6–8 career stories in STAR form",
-        "Technical practice — Do 2 practice problems typical for Data Engineer",
+        "Practise the kind of problem this role tests — For example coding for engineers, data questions for " +
+          "analysts, a case for product roles, or a role-play for customer support. Explain your thinking out loud.",
       ],
-      expect: "One task a day, plus extra practice. The four practice versions take turns, so none repeats on " +
-              "consecutive days. 'Another mock interview' only comes after the main mock (day 8), so it's on day 9. " +
-              "No spare days, so no 'Refine' or 'more stories'. Mock interviews: 2. " +
-              "Day 1 is today and 7:30 am has already passed, so it starts 30 minutes from 'now': Confirm " +
-              "10:30–10:35, then 55 + 55 minutes. From day 2, prep starts at 7:30 am (two 60-minute tasks; " +
-              "on the stories day, stories 80 and practice 40). Company shown with its comma.",
+      expect: "One task a day. Extra practice starts on the stories day (day 3), so days 1–2 have no practice and " +
+              "their one task gets the whole time. The four practice versions take turns. The skills task comes " +
+              "before the mock interview (day 9). 'Another mock interview' would have to come after the main " +
+              "mock, which is on the last prep day, so there's none: mock interviews 1. Day 1 is today and 7:30 am " +
+              "has passed, so it starts at 10:30 am. Company shown with its comma.",
     },
 
     // ── Late start today (SPEC 2.6) ──
@@ -411,6 +411,82 @@
       expectDays: "confirm research | product | stories | intro | lookup | questions | dread | mock | " +
                   "moreStories | refine | practise | dayBefore | checklist interview",
       expect: "11 prep days, 3 spare: more stories, then Refine, then practice, in that order.",
+    },
+
+    // ── Interview stage (SPEC 2.8) ──
+    {
+      name: "Stage: Hiring manager interview (same as skipping the question)",
+      input: { ...base, interviewDate: addDays(TODAY, 10), interviewStage: "manager" },
+      expectSameAs: { interviewStage: "" },
+      expectDays: "confirm research | product | stories | intro | lookup | questions | dread | mock | moreStories | " +
+                  "dayBefore | checklist interview",
+      expect: "The standard plan: exactly the same as when the stage question is skipped.",
+    },
+    {
+      name: "Stage: First round / Phone screen (lighter plan)",
+      input: { ...base, interviewDate: addDays(TODAY, 10), interviewStage: "phone" },
+      expectDays: "confirm research | stories | pitch | lookup | questions | whyCompany | salary | moreStories | " +
+                  "practise | dayBefore | checklist interview",
+      expectText: [
+        "Write 1–2 career stories in STAR form",
+        "Practise a 2-minute pitch out loud and time it",
+        "Prepare your \"why Fieldstone\" answer",
+        "Prepare your salary expectations",
+        "review your 2 stories once",
+      ],
+      expectNoText: ["Mock interview", "Another mock interview", "Use Fieldstone's product",
+                     "the question you dread", "Tell me about yourself\" out loud and time it"],
+      expect: "No product, dread or mock tasks; the pitch replaces 'Tell me about yourself'; 1–2 stories; 'why " +
+              "Fieldstone' and salary added. Two spare days: more stories, then practice (no extra mock). " +
+              "1 story plus at least 1 more = 2, so the checklist says 'review your 2 stories'.",
+    },
+    {
+      name: "Stage: Skills test / Technical round, 7 days, 45 min (stage task kept, mock dropped)",
+      input: { ...base, interviewDate: addDays(TODAY, 7), interviewStage: "technical" },
+      expectDays: "confirm research | stories | intro | questionsLookup | dread | skillsPractice | dayBefore | " +
+                  "checklist interview",
+      expectText: ["Practise the kind of problem this role tests"],
+      expect: "Room for 6: priority 1 plus the two highest-ranked others. The skills task (rank 4.1) is kept " +
+              "ahead of the question you dread (5) and the mock (6), which is dropped. It sits where the mock would be.",
+    },
+    {
+      name: "Stage: Team or panel interview",
+      input: { ...base, interviewDate: addDays(TODAY, 10), interviewStage: "panel" },
+      expectDays: "confirm research | stories | intro | lookup | questions | dread | teamworkExamples | " +
+                  "teammateQuestions | mock | dayBefore | checklist interview",
+      expectText: ["Prepare examples of working with others", "Prepare questions for your future teammates"],
+      expect: "Two panel tasks, placed before the mock interview. 10 tasks for 9 days, so 'Use the product' " +
+              "(lowest rank) is dropped.",
+    },
+    {
+      name: "Stage: Final round",
+      input: { ...base, interviewDate: addDays(TODAY, 14), interviewStage: "final" },
+      expectDays: "confirm research | product | stories | intro | lookup | questions | dread | plan306090 | " +
+                  "leaderQuestions | consistency | salaryTalk | mock | moreStories | dayBefore | checklist interview",
+      expectText: [
+        "Prepare a 30-60-90 day plan",
+        "Prepare questions for senior leaders",
+        "Keep your examples and numbers consistent with earlier rounds",
+        "Prepare for a salary conversation",
+      ],
+      expect: "Four final-round tasks, before the mock interview. 13 prep days for 12 tasks; the spare day is " +
+              "'Write 1–2 more stories'.",
+    },
+    {
+      name: "Stage: Not sure",
+      input: { ...base, interviewDate: addDays(TODAY, 7), interviewStage: "unsure" },
+      expectDays: "confirm research | stories | intro | questionsLookup | dread | mock | dayBefore | checklist interview",
+      expectText: ["Confirm who you're meeting — Email the recruiter to ask for your interviewers' names and " +
+                   "roles. It takes a minute; the reply may take a day. Also ask what this round includes."],
+      expect: "The standard plan, with 'Also ask what this round includes.' added to Confirm.",
+    },
+    {
+      name: "Stage: Not sure, same day (15 minutes)",
+      input: { ...base, interviewDate: TODAY, interviewTime: "10:30", interviewStage: "unsure" },
+      expectDays: "confirmName lookupInterviewer aboutMe strongQuestion checklist interview",
+      expectText: ["Confirm who you're meeting — Check the invite, or email the recruiter for your interviewer's " +
+                   "name. Also ask what this round includes."],
+      expect: "Same-day lists don't change with the stage, except that 'Not sure' adds its line to Confirm.",
     },
 
     // ── Text and time zones ──
@@ -515,6 +591,21 @@
       .filter((id) => PRACTICE_IDS.includes(id));
     const repeat = ids.find((id, i) => i > 0 && id === ids[i - 1]);
     return repeat ? `"${repeat}" twice in a row` : "";
+  }
+
+  // No practice task comes before the first stories task (SPEC 2.3), and stage
+  // tasks come before the mock interview (SPEC 2.8).
+  const STAGE_IDS = Object.values(TASK_TEXT.stageTasks).flat().map((t) => t.id);
+  function orderProblem(plan) {
+    const ids = plan.days.flatMap((day) => day.items.map((item) => item.id));
+    const firstStories = ids.findIndex((id) => STORY_TASK_IDS.includes(id) || id === "merged" || id === "oneDay");
+    const firstPractice = ids.findIndex((id) => PRACTICE_IDS.includes(id));
+    if (firstPractice !== -1 && (firstStories === -1 || firstPractice < firstStories)) {
+      return "practice comes before the stories task";
+    }
+    const mock = ids.indexOf("mock");
+    const lateStage = ids.findIndex((id, i) => STAGE_IDS.includes(id) && mock !== -1 && i > mock);
+    return lateStage !== -1 ? `"${ids[lateStage]}" comes after the mock interview` : "";
   }
 
   // If "Confirm who you're meeting" is in the plan, looking up the interviewers
@@ -623,6 +714,13 @@
         check(checks, "Interviewers are looked up whenever Confirm is in the plan", lookupFollowsConfirm(plan));
         const repeat = practiceRepeats(plan);
         check(checks, "No practice task repeats twice in a row", !repeat, repeat);
+        const order = orderProblem(plan);
+        check(checks, "Practice comes after the stories task; stage tasks before the mock", !order, order);
+        if (testCase.expectSameAs) {
+          const other = buildPlan({ ...testCase.input, ...testCase.expectSameAs }, caseNow, timeZone);
+          check(checks, "Same plan as " + JSON.stringify(testCase.expectSameAs),
+            idsOf(other) === idsOf(plan) && planText(other) === text);
+        }
 
         const allItems = plan.days.flatMap((day) => day.items);
         const mockCount = allItems.filter((item) => /mock interview/i.test(item.title)).length;
@@ -633,7 +731,7 @@
           (plan.sameDay
             ? "Same-day prep: " + (plan.sameDayMinutes ? plan.sameDayMinutes + " min" : "none (no time)")
             : `Daily length ${plan.dailyMinutes} min → up to ${plan.tier.maxTasks} task(s) a day, ` +
-              `aim for ${plan.tier.stories} stories` +
+              `aim for ${plan.storiesText} stories` +
               (plan.tier.short ? ", short tasks" : "") + (plan.tier.extraPractice ? ", plus extra practice" : "")) +
           " · daysLeft = " + plan.daysLeft + " · Mock interviews: " + mockCount + " · zone: " + plan.timeZone));
         section.append(el("p", "note", plan.note ? "Note: " + plan.note : "Note: (none)"));

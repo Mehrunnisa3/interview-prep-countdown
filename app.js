@@ -10,7 +10,7 @@ const byId = (id) => document.getElementById(id);
 // <p id="[name]-error"> under it for its error message.
 const FIELDS = [
   "interviewDate", "interviewTime", "company", "role",
-  "interviewType", "prepTime", "prepMinutes",
+  "interviewStage", "prepTime", "prepMinutes",
 ];
 
 const DAY_LABELS = { prep: "Prep", dayBefore: "Day before", interview: "Interview day" };
@@ -21,10 +21,10 @@ let currentPlan = null;    // the plan on screen, kept for the download button
 // ─── 1. Setting up the form ────────────────────────────────────────────────
 
 function setUpForm() {
-  // Interview type options come from tasks.js, so the wording lives in one place.
-  const typeSelect = byId("interviewType");
-  for (const [value, label] of Object.entries(TASK_TEXT.interviewTypes)) {
-    typeSelect.append(new Option(label, value));
+  // Interview stage options come from tasks.js, so the wording lives in one place.
+  const stageSelect = byId("interviewStage");
+  for (const [value, label] of Object.entries(TASK_TEXT.interviewStages)) {
+    stageSelect.append(new Option(label, value));
   }
 
   updateDateMin();
