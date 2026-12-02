@@ -67,10 +67,12 @@
   <div id="cases"></div>
 </main>
 
-<!-- tasks.js must load before plan.js, and plan.js before ics.js -->
-<script src="tasks.js"></script>
-<script src="plan.js"></script>
-<script src="ics.js"></script>
+<!-- The engine: tasks.js must load before plan.js, and plan.js before ics.js.
+     download.js (page code) saves the .ics file for the Download buttons. -->
+<script src="engine/tasks.js"></script>
+<script src="engine/plan.js"></script>
+<script src="engine/ics.js"></script>
+<script src="download.js"></script>
 <script>
   // ── Time zones to test ──
   // The first option is whatever this browser reports. You can also open

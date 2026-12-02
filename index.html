@@ -46,7 +46,7 @@
 
       <div class="field">
         <label for="interviewStage">Which stage is this interview? <span class="optional">optional</span></label>
-        <!-- The options are filled in by app.js from tasks.js -->
+        <!-- The options are filled in by app.js from engine/tasks.js -->
         <select id="interviewStage" aria-describedby="stage-hint interviewStage-error"></select>
         <p class="hint" id="stage-hint">Not sure? Pick the closest. Your invite email usually says who you're meeting.</p>
         <p class="error" id="interviewStage-error"></p>
@@ -132,9 +132,12 @@
 </main>
 
 <!-- Order matters: each file uses things defined in the ones above it. -->
-<script src="tasks.js"></script>
-<script src="plan.js"></script>
-<script src="ics.js"></script>
+<!-- The engine (rules, wording, calendar text) — no page code. -->
+<script src="engine/tasks.js"></script>
+<script src="engine/plan.js"></script>
+<script src="engine/ics.js"></script>
+<!-- The page: saving the file, and the form and plan screens. -->
+<script src="download.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

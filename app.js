@@ -1,4 +1,4 @@
-// app.js — connects the page to plan.js and ics.js.
+// app.js — connects the page to the engine (engine/plan.js and engine/ics.js).
 //
 // It reads the form, shows errors, draws the plan cards, and runs the
 // buttons. All the rules live in plan.js and ics.js; this file only handles

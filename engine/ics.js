@@ -12,9 +12,10 @@
 //     END:VEVENT
 //   END:VCALENDAR
 //
-// Everything except downloadIcs() is pure text-building, so it's easy to test.
-// It needs tasks.js and plan.js loaded first (for TASK_TEXT, zonedDateTime
-// and formatMinutes).
+// This file only builds text: it never touches the page (no document or
+// window). Saving the file is up to the app using it; this app does that in
+// download.js. It needs tasks.js and plan.js loaded first (for TASK_TEXT,
+// zonedDateTime and formatMinutes).
 
 const ICS_LINE_END = "\r\n";        // the format requires "carriage return + new line"
 const ICS_MAX_LINE_BYTES = 75;      // longer lines must be "folded" (see foldLine)
@@ -191,22 +192,4 @@ function icsFileName(plan) {
     .replace(/[^a-z0-9]+/g, "-")       // runs of other characters → one dash
     .replace(/^-+|-+$/g, "");          // no dash at the start or end
   return `prep-${slug || "company"}-${plan.interviewDate}.ics`;
-}
-
-
-// ─── 6. Downloading ────────────────────────────────────────────────────────
-// The only part that touches the browser. It puts the text in a "Blob" (a file
-// held in memory), makes a temporary link to it, clicks the link so the
-// browser saves the file, then tidies up.
-
-function downloadIcs(plan, now = new Date()) {
-  const blob = new Blob([buildIcs(plan, now)], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = icsFileName(plan);
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);   // free the memory afterwards
 }

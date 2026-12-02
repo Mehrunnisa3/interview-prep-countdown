@@ -134,6 +134,27 @@
     allItems === 14, `${allItems} items`);
   check("Add to calendar is the main button", $("download-button").classList.contains("primary"));
 
+  // Press "Add to calendar" with the browser's save step swapped for a stand-in,
+  // so we can see that download.js gets the plan's file name and .ics text.
+  const realCreate = URL.createObjectURL;
+  const realRevoke = URL.revokeObjectURL;
+  const realClick = HTMLAnchorElement.prototype.click;
+  let savedName = "";
+  let savedBlob = null;
+  URL.createObjectURL = (blob) => { savedBlob = blob; return "blob:check"; };
+  URL.revokeObjectURL = () => {};
+  HTMLAnchorElement.prototype.click = function () { savedName = this.download; };
+  try {
+    $("download-button").click();
+  } finally {
+    URL.createObjectURL = realCreate;
+    URL.revokeObjectURL = realRevoke;
+    HTMLAnchorElement.prototype.click = realClick;
+  }
+  check("Add to calendar saves prep-fieldstone-[date].ics as a calendar file",
+    savedName === `prep-fieldstone-${addDays(today, 5)}.ics` && savedBlob && savedBlob.type.startsWith("text/calendar"),
+    savedName || "nothing was saved");
+
   // 6. Change details keeps what was typed.
   backToForm();
   check("Change details keeps the company and role",
