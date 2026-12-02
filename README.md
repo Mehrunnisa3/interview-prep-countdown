@@ -33,3 +33,7 @@ The full rules are in [SPEC.md](SPEC.md).
 - **The form check depends on the time of day.** Its same-day checks are skipped after about 11:25 pm, and its "time already passed" check is skipped in the first 5 minutes after midnight.
 - **Importing the same plan twice creates duplicates.** Each download gives its events new IDs, so calendar apps treat them as new events.
 - **Time zone data can differ between apps.** Calendar files store times in UTC, and each calendar app converts them using its own time zone data. If a place has recently changed its rules (British Columbia now stays on UTC−7 all year), an app with older data may show events an hour off.
+
+## License
+
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
