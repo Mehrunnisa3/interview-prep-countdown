@@ -324,15 +324,18 @@ function showScreen(name) {
 }
 
 
-// ─── 5b. Loading steps ─────────────────────────────────────────────────────
-// After "Make my plan" (with a valid form), a small panel lists the steps of
-// building the plan, each turning into a ✓, then the plan appears. The plan
-// is already built by then (it takes a fraction of a second); the steps use
-// its real values, so each line says what the code actually did.
-// Timing: STEP_MS per step, plus a short pause on the last ✓: 4 steps = 2 s.
-// With "reduce motion" on, all steps show at once, with no animation.
+// ─── 5b. Loading overlay ───────────────────────────────────────────────────
+// After "Make my plan" (with a valid form), an overlay dims the page and a
+// card titled "Building your plan" shows a progress bar and the steps of
+// building the plan: the current one with a small spinner, finished ones
+// with a ✓. Then the plan appears. The plan is already built by then (it
+// takes a fraction of a second); the steps use its real values, so each
+// line says what the code actually did.
+// Timing: about 1 second per step, plus a short pause on the last ✓
+// (4 steps ≈ 4.5 s). With "reduce motion" on, all steps show at once,
+// ticked, for a shorter time, with no animation.
 
-const LOADING = { stepMs: 400, endPauseMs: 400, reducedMotionMs: 1200 };   // form-check.js may speed these up
+const LOADING = { stepMs: 1000, endPauseMs: 500, reducedMotionMs: 1500 };   // form-check.js may speed these up
 let loading = false;
 
 // 45 → "45 minutes", 60 → "1 hour", 90 → "1½ hours", 120 → "2 hours"
@@ -403,7 +406,8 @@ function prefersReducedMotion() {
   return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-// One line in the panel: a marker (pulsing ring, then ✓) and the text.
+// One line in the card: a marker (empty circle, spinner, then ✓) and the text.
+// state is "is-pending", "is-active" or "is-done".
 function loadingStepItem(text, state) {
   const li = el("li", `loading-step ${state}`);
   const icon = el("span", "loading-icon");
@@ -412,52 +416,88 @@ function loadingStepItem(text, state) {
   return li;
 }
 
-// Shows the steps, then resolves (a Promise) when it's time to show the plan.
+// Moves the progress bar: `done` of `total` steps finished.
+function setProgress(done, total) {
+  const bar = byId("loading-progress");
+  bar.setAttribute("aria-valuemax", String(total));
+  bar.setAttribute("aria-valuenow", String(done));
+  bar.setAttribute("aria-valuetext", `${done} of ${total} steps done`);
+  byId("loading-progress-fill").style.width = `${(done / total) * 100}%`;
+}
+
+// Opens the overlay, runs the steps, closes it, then resolves (a Promise)
+// when it's time to show the plan.
 function showLoadingSteps(steps) {
   return new Promise((resolve) => {
     const button = byId("make-plan-button");
+    const card = byId("loading-card");
     const list = byId("loading-steps");
     const announcer = byId("loading-announcer");
+    const page = document.querySelector("main");
     const say = (text) => announcer.append(el("p", null, text));   // queued for screen readers
+
+    // Keep keyboard focus on the card: Tab has nowhere else to go while it's open.
+    const keepFocus = (event) => {
+      if (event.key === "Tab") {
+        event.preventDefault();
+        card.focus();
+      }
+    };
 
     loading = true;
     button.disabled = true;
     byId("details-form").setAttribute("aria-busy", "true");
     byId("loading-title").textContent = TASK_TEXT.loading.title;
-    list.replaceChildren();
     announcer.replaceChildren();
-    byId("loading-panel").hidden = false;
+
+    // All steps are listed from the start; each waits its turn.
+    const items = steps.map((text) => loadingStepItem(text, "is-pending"));
+    list.replaceChildren(...items);
+    setProgress(0, steps.length);
+
+    // Open: dim the page, switch the page behind off (it can't be clicked,
+    // focused or read until the overlay closes), and focus the card.
+    page.inert = true;
+    document.body.classList.add("has-overlay");
+    byId("loading-overlay").hidden = false;
+    card.focus();
+    document.addEventListener("keydown", keepFocus);
     say(TASK_TEXT.loading.title);
 
     const finish = () => {
+      document.removeEventListener("keydown", keepFocus);
+      byId("loading-overlay").hidden = true;
+      document.body.classList.remove("has-overlay");
+      page.inert = false;
       loading = false;
       button.disabled = false;
       byId("details-form").removeAttribute("aria-busy");
-      byId("loading-panel").hidden = true;
       resolve();
     };
 
     if (prefersReducedMotion()) {
-      for (const text of steps) {
-        list.append(loadingStepItem(text, "is-done"));
-        say(text);
-      }
+      items.forEach((li, i) => {
+        li.className = "loading-step is-done";
+        say(steps[i]);
+      });
+      setProgress(steps.length, steps.length);
       setTimeout(finish, LOADING.reducedMotionMs);
       return;
     }
 
-    // One step at a time: it appears with a pulsing ring, then gets its ✓.
+    // One step at a time: spinner while it runs, then its ✓.
     let i = 0;
     const next = () => {
       if (i > 0) {
-        list.lastChild.className = "loading-step is-done";
+        items[i - 1].className = "loading-step is-done";
         say(steps[i - 1]);
+        setProgress(i, steps.length);
       }
       if (i === steps.length) {
         setTimeout(finish, LOADING.endPauseMs);
         return;
       }
-      list.append(loadingStepItem(steps[i], "is-active"));
+      items[i].className = "loading-step is-active";
       i++;
       setTimeout(next, LOADING.stepMs);
     };

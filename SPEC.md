@@ -197,11 +197,12 @@ The optional question "Which stage is this interview?" shapes the plan. The tabl
 ## 3. Screens
 
 1. **Form:** the fields from section 1, the time zone line ("Time zone: Vancouver (GMT-7) · Change"), and a "Make my plan" button. **New:** when the date is today, the same-day question replaces Daily prep time.
-2. **New: Loading steps.** After "Make my plan" with a valid form, a small panel under the button lists the real steps of building the plan, one at a time, each turning into a ✓, then the plan appears (about 2 seconds: 0.4 seconds per step plus a short pause).
+2. **New: Loading steps.** After "Make my plan" with a valid form, an overlay dims the page and a centred card titled "Building your plan" shows a progress bar and the real steps of building the plan underneath. All steps are listed from the start; the current one shows a small spinner, and each turns into a ✓ as it finishes. Each step takes about 1 second, plus a short pause at the end (4 steps ≈ 4.5 seconds), then the plan appears.
+   - While it's open, keyboard focus is on the card and the page behind can't be clicked, focused or scrolled.
    - The steps use the finished plan's values: "Counting the days to your interview: 20 days", "Fitting tasks into 45 minutes a day", the stage line (only if a stage was chosen, and saying what the stage really changed, for example "Adding Final round tasks" or "Not enough time to add Final round tasks"), "Scheduling 13 prep sessions".
    - Same day: "Your interview is today at 2:00 pm", "Fitting 30 minutes of prep, starting now" (or "Not enough time for prep steps before your interview"), the stage line, and "Adding 'Before your interview' at 1:45 pm".
    - The button is disabled while the steps run, so it can't be clicked twice.
-   - With "reduce motion" turned on, all steps show at once, already ticked, for about a second, with no animation.
+   - With "reduce motion" turned on, all steps show at once, already ticked, with a full progress bar, for about 1.5 seconds, with no animation.
    - Screen readers hear each step as it finishes.
 3. **Plan:**
    - A heading such as "Fieldstone · Senior PM · 6 days to go", a line naming the time zone ("All times are Vancouver time (GMT-7)."), and the note when the plan starts later.

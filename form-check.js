@@ -67,16 +67,18 @@
     check("Daily prep labels ask 'What time of day?' and 'How long can you prepare each day?'",
       labelOf("prepTime") === "What time of day?" && labelOf("prepMinutes") === "How long can you prepare each day?",
       `"${labelOf("prepTime")}" / "${labelOf("prepMinutes")}"`);
-    check("Loading panel is hidden; screen-reader announcer is a polite live region",
-      $("loading-panel").hidden && $("loading-announcer").getAttribute("aria-live") === "polite");
+    check("Loading overlay is hidden; it's a dialog with a polite live region for screen readers",
+      $("loading-overlay").hidden && $("loading-card").getAttribute("role") === "dialog" &&
+      $("loading-card").getAttribute("aria-modal") === "true" &&
+      $("loading-announcer").getAttribute("aria-live") === "polite");
 
     // 2. Empty form: three errors, no plan, no loading steps.
     submit();
     check("Empty form shows errors for date, company and role",
       $("interviewDate-error").textContent && $("company-error").textContent && $("role-error").textContent);
     check("Empty form makes no plan", $("plan-screen").hidden);
-    check("Empty form: no loading steps, button still enabled",
-      $("loading-panel").hidden && !$("make-plan-button").disabled);
+    check("Empty form: no loading overlay, button still enabled",
+      $("loading-overlay").hidden && !$("make-plan-button").disabled);
 
     set("company", "Fieldstone");
     set("role", "Senior PM");
@@ -105,27 +107,43 @@
         radio(30).getAttribute("aria-describedby") === "sameday-reason-30");
 
       submit();
-      // Straight after a valid "Make my plan": the loading state.
-      check("Loading: panel shows, button disabled, form marked busy, plan not shown yet",
-        !$("loading-panel").hidden && $("make-plan-button").disabled &&
-        $("details-form").getAttribute("aria-busy") === "true" && $("plan-screen").hidden);
-      check("Loading: the first step shows with a running marker",
-        stepItems().length === 1 && stepItems()[0].classList.contains("is-active"), stepTexts()[0]);
+      // Straight after a valid "Make my plan": the loading overlay.
+      const page = document.querySelector("main");
+      check("Loading: overlay open with 'Building your plan', button disabled, form busy, plan not shown yet",
+        !$("loading-overlay").hidden && $("loading-title").textContent === "Building your plan" &&
+        $("make-plan-button").disabled && $("details-form").getAttribute("aria-busy") === "true" &&
+        $("plan-screen").hidden);
+      check("Loading: keyboard focus is on the card", document.activeElement === $("loading-card"));
+      const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+      document.dispatchEvent(tab);
+      check("Loading: Tab can't leave the card", tab.defaultPrevented && document.activeElement === $("loading-card"));
+      const middle = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+      check("Loading: the page behind is switched off and covered (can't be clicked)",
+        page.inert && $("loading-overlay").contains(middle), middle ? middle.id || middle.className : "nothing");
+      check("Loading: all steps listed; the first has the spinner, the rest wait",
+        stepItems().length === 3 && stepItems()[0].classList.contains("is-active") &&
+        stepItems().slice(1).every((li) => li.classList.contains("is-pending")), stepTexts()[0]);
+      check("Loading: progress bar starts at 0 of 3",
+        $("loading-progress").getAttribute("aria-valuenow") === "0" &&
+        $("loading-progress").getAttribute("aria-valuemax") === "3");
       const firstStep = stepItems()[0];
       submit();                                   // a second click while loading
       check("A second click while loading is ignored (steps don't restart)",
-        stepItems()[0] === firstStep && stepItems().length === 1);
+        stepItems()[0] === firstStep && firstStep.classList.contains("is-active"));
 
       check("Same-day plan is shown after the steps", await planShown(), $("plan-heading").textContent);
+      check("Overlay closed: page usable again, progress bar was full",
+        $("loading-overlay").hidden && !page.inert && !document.body.classList.contains("has-overlay") &&
+        $("loading-progress").getAttribute("aria-valuenow") === "3");
       check("Same-day steps use the real interview time and prep length",
         JSON.stringify(stepTexts().slice(0, 2)) === JSON.stringify([
           `Your interview is today at ${formatMinutes(nowMin + 35)}`,
           "Fitting 15 minutes of prep, starting now",
         ]) && /^Adding "Before your interview" at \d/.test(stepTexts()[2] || "") && stepTexts().length === 3,
         stepTexts().join(" / "));
-      check("All steps end with a ✓; button enabled again; panel hidden",
+      check("All steps end with a ✓; button enabled again",
         stepItems().every((li) => li.classList.contains("is-done")) && !$("make-plan-button").disabled &&
-        $("loading-panel").hidden && !$("details-form").hasAttribute("aria-busy"));
+        !$("details-form").hasAttribute("aria-busy"));
 
       // A "take a break" line appears only if the gap before the checklist is
       // 5 minutes or more, which depends on the exact minute this runs.
@@ -159,8 +177,8 @@
       submit();
       check("Time already passed: error under Interview time",
         $("interviewTime-error").textContent === TASK_TEXT.notes.timePassed, $("interviewTime-error").textContent);
-      check("Time already passed: no plan and no loading steps",
-        $("plan-screen").hidden && $("loading-panel").hidden);
+      check("Time already passed: no plan and no loading overlay",
+        $("plan-screen").hidden && $("loading-overlay").hidden);
       check("Time already passed: all options greyed out, with the 'no time' message",
         [...document.querySelectorAll('input[name="sameDayMinutes"]')].every((r) => r.disabled) &&
         !$("sameday-none").hidden);
@@ -173,13 +191,15 @@
     real();
     const started = Date.now();
     submit();
-    await wait(600);
-    check("Real speed: steps appear one at a time (after 0.6 s: first ✓, second running)",
-      stepItems().length === 2 && stepItems()[0].classList.contains("is-done") &&
-      stepItems()[1].classList.contains("is-active"), `${stepItems().length} steps`);
+    await wait(1500);
+    const states = stepItems().map((li) => li.className.replace("loading-step ", ""));
+    check("Real speed: one step at a time (after 1.5 s: first ✓, second spinning, others waiting, bar at 1 of 4)",
+      JSON.stringify(states) === JSON.stringify(["is-done", "is-active", "is-pending", "is-pending"]) &&
+      $("loading-progress").getAttribute("aria-valuenow") === "1", states.join(", "));
     await planShown();
     const elapsed = Date.now() - started;
-    check("Real speed: 4 steps take about 2 seconds", elapsed >= 1800 && elapsed <= 3500, `${elapsed} ms`);
+    check("Real speed: about 1 second per step, 4 steps in about 4.5 seconds",
+      elapsed >= 4000 && elapsed <= 5500, `${elapsed} ms`);
     check("Steps use the plan's real values, including the stage",
       JSON.stringify(stepTexts()) === JSON.stringify([
         "Counting the days to your interview: 20 days",
@@ -239,14 +259,21 @@
     backToForm();
     const realMatchMedia = window.matchMedia;
     window.matchMedia = (query) => ({ matches: query.includes("prefers-reduced-motion: reduce"), media: query });
+    real();                                      // measure the real "reduce motion" time
     try {
+      const reducedStart = Date.now();
       submit();
-      check("Reduce motion: all steps show at once, already ticked, nothing running",
+      check("Reduce motion: all steps show at once, already ticked, bar full, nothing spinning",
         stepItems().length === 3 && stepItems().every((li) => li.classList.contains("is-done")) &&
-        !$("loading-panel").hidden, `${stepItems().length} steps`);
+        !$("loading-overlay").hidden && $("loading-progress").getAttribute("aria-valuenow") === "3",
+        `${stepItems().length} steps`);
       check("Reduce motion: the plan follows after a moment", await planShown());
+      const reducedMs = Date.now() - reducedStart;
+      check("Reduce motion: shorter than the full steps (3 steps would take 3.5 s)",
+        reducedMs >= 1000 && reducedMs < 3500, `${reducedMs} ms`);
     } finally {
       window.matchMedia = realMatchMedia;
+      fast();
     }
 
     // 8. Change details keeps what was typed.

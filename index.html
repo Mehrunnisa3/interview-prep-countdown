@@ -105,16 +105,7 @@
       </div>
 
       <button type="submit" class="button primary full" id="make-plan-button">Make my plan</button>
-
-      <!-- Shown for about 2 seconds after "Make my plan", listing the real steps
-           of building the plan. The ✓ marks are drawn by app.js. -->
-      <div class="loading" id="loading-panel" hidden>
-        <p class="loading-title" id="loading-title"></p>
-        <ul class="loading-steps" id="loading-steps" aria-labelledby="loading-title"></ul>
-      </div>
     </form>
-    <!-- Screen readers hear each step here as it finishes. -->
-    <div class="visually-hidden" id="loading-announcer" aria-live="polite" aria-relevant="additions"></div>
   </section>
 
   <!-- Screen 2: the plan (hidden until the form is sent) -->
@@ -139,6 +130,23 @@
     <ol class="days" id="plan-days"></ol>
   </section>
 </main>
+
+<!-- Loading overlay: shown for a few seconds after "Make my plan", listing
+     the real steps of building the plan (SPEC 3). It sits outside <main>, so
+     the page behind can be switched off (inert) while it's open. -->
+<div class="overlay" id="loading-overlay" hidden>
+  <div class="overlay-card" id="loading-card" role="dialog" aria-modal="true"
+       aria-labelledby="loading-title" tabindex="-1">
+    <h2 class="overlay-title" id="loading-title"></h2>
+    <div class="progress" id="loading-progress" role="progressbar" aria-labelledby="loading-title"
+         aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
+      <div class="progress-fill" id="loading-progress-fill"></div>
+    </div>
+    <ul class="loading-steps" id="loading-steps"></ul>
+    <!-- Screen readers hear each step here as it finishes. -->
+    <div class="visually-hidden" id="loading-announcer" aria-live="polite" aria-relevant="additions"></div>
+  </div>
+</div>
 
 <!-- Order matters: each file uses things defined in the ones above it. -->
 <!-- The engine (rules, wording, calendar text) — no page code. -->

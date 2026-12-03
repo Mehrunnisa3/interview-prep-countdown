@@ -390,7 +390,7 @@ const TASK_TEXT = {
   // values. {days}, {daily}, {count}, {time}, {minutes} and {stage} are filled
   // in by app.js.
   loading: {
-    title: "Making your plan…",
+    title: "Building your plan",
     countingDays: "Counting the days to your interview: {days}",
     fitting: "Fitting tasks into {daily} a day",
     scheduling: "Scheduling {count} prep sessions",

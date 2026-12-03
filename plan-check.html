@@ -399,6 +399,27 @@
               "mock, Practise your hardest question. Mock interviews: 2.",
     },
     {
+      name: "23 days left, 45 min, no stage (day 2 is the product task; stories say 3–4)",
+      input: { ...base, interviewDate: addDays(TODAY, 23) },
+      expectDays: "confirm research | product | stories | intro | lookup | questions | dread | mock | " +
+                  "moreStories | refine | practise | mock2 | practiseHardest | dayBefore | checklist interview",
+      expectText: ["Write 3–4 career stories in STAR form", "Write 1–2 more stories — "],
+      expectNoText: ["Write 1–2 career stories"],
+      expect: "Reported as a possible bug: day 2 showed 'Write 1–2 career stories'. With no stage, day 1 is " +
+              "Confirm + research, day 2 'Use the product', day 3 'Write 3–4 career stories'. 'Write 1–2 more " +
+              "stories' is a separate spare-day task, after all the main tasks.",
+    },
+    {
+      name: "23 days left, 45 min, First round / Phone screen (stories say 1–2)",
+      input: { ...base, interviewDate: addDays(TODAY, 23), interviewStage: "phone" },
+      expectDays: "confirm research | stories | pitch | lookup | questions | whyCompany | salary | moreStories | " +
+                  "refine | practise | practiseHardest | practiseTimer | practiseNewOrder | dayBefore | checklist interview",
+      expectText: ["Write 1–2 career stories in STAR form"],
+      expectNoText: ["Use Fieldstone's product"],
+      expect: "The plan from the report matches this one: the phone-screen stage drops 'Use the product', so " +
+              "stories move to day 2, and it aims for 1–2 stories.",
+    },
+    {
       name: "11 days left (2 spare days: no room for Refine)",
       input: { ...base, interviewDate: addDays(TODAY, 11) },
       expectDays: "confirm research | product | stories | intro | lookup | questions | dread | mock | " +
