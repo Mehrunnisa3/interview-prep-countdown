@@ -10,7 +10,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Playfair+Display:wght@600;700&display=swap">
-  <link rel="stylesheet" href="styles.css">
+  <!-- ?v= is a version number. Change it on every update (here, on every
+       script below, and in plan-check.html), so browsers fetch the new files
+       instead of mixing a new page with an old, saved stylesheet or script. -->
+  <link rel="stylesheet" href="styles.css?v=2026-12-03">
 </head>
 <body>
 <main class="page">
@@ -222,13 +225,13 @@
 
 <!-- Order matters: each file uses things defined in the ones above it. -->
 <!-- The engine (rules, wording, calendar text) — no page code. -->
-<script src="engine/tasks.js"></script>
-<script src="engine/plan.js"></script>
-<script src="engine/ics.js"></script>
+<script src="engine/tasks.js?v=2026-12-03"></script>
+<script src="engine/plan.js?v=2026-12-03"></script>
+<script src="engine/ics.js?v=2026-12-03"></script>
 <!-- The page: settings, saving the file, Google Calendar sync, and the form and plan screens. -->
-<script src="config.js"></script>
-<script src="download.js"></script>
-<script src="google-calendar.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=2026-12-03"></script>
+<script src="download.js?v=2026-12-03"></script>
+<script src="google-calendar.js?v=2026-12-03"></script>
+<script src="app.js?v=2026-12-03"></script>
 </body>
 </html>
