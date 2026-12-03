@@ -138,6 +138,7 @@ input:focus-visible, select:focus-visible, .button:focus-visible {
   cursor: pointer;
 }
 .primary { background: var(--accent); color: var(--accent-text); }
+.button:disabled { opacity: 0.65; cursor: progress; }
 .secondary { background: transparent; color: var(--accent); }
 .full { width: 100%; }
 
@@ -199,6 +200,66 @@ input:focus-visible, select:focus-visible, .button:focus-visible {
 .item-title { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .item-how { margin: 2px 0 0; font-size: 0.95rem; color: var(--muted); }
 .item-break { margin: 0; font-size: 0.95rem; font-style: italic; color: var(--muted); }
+
+/* ── Loading steps (after "Make my plan") ── */
+
+.loading {
+  padding: 14px 16px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.loading-title { margin: 0 0 10px; font-weight: 600; font-size: 0.95rem; }
+.loading-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.loading-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.95rem;
+  color: var(--muted);
+  animation: step-in 200ms ease-out;
+}
+.loading-step.is-done { color: var(--text); }
+
+/* The marker: a softly pulsing ring while a step runs, then a ✓. */
+.loading-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+}
+.is-active .loading-icon {
+  border: 2px solid var(--accent);
+  animation: pulse 900ms ease-in-out infinite;
+}
+.is-done .loading-icon { background: var(--accent); color: var(--accent-text); }
+.is-done .loading-icon::before { content: "✓"; }
+
+@keyframes pulse { 50% { opacity: 0.35; } }
+@keyframes step-in { from { opacity: 0; transform: translateY(2px); } }
+
+/* "Reduce motion" turned on in the device settings: no movement at all. */
+@media (prefers-reduced-motion: reduce) {
+  .loading-step, .is-active .loading-icon { animation: none; }
+}
+
+/* Read by screen readers, not shown on screen. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 
 /* ── Time zone ── */
 

@@ -197,7 +197,13 @@ The optional question "Which stage is this interview?" shapes the plan. The tabl
 ## 3. Screens
 
 1. **Form:** the fields from section 1, the time zone line ("Time zone: Vancouver (GMT-7) · Change"), and a "Make my plan" button. **New:** when the date is today, the same-day question replaces Daily prep time.
-2. **Plan:**
+2. **New: Loading steps.** After "Make my plan" with a valid form, a small panel under the button lists the real steps of building the plan, one at a time, each turning into a ✓, then the plan appears (about 2 seconds: 0.4 seconds per step plus a short pause).
+   - The steps use the finished plan's values: "Counting the days to your interview: 20 days", "Fitting tasks into 45 minutes a day", the stage line (only if a stage was chosen, and saying what the stage really changed, for example "Adding Final round tasks" or "Not enough time to add Final round tasks"), "Scheduling 13 prep sessions".
+   - Same day: "Your interview is today at 2:00 pm", "Fitting 30 minutes of prep, starting now" (or "Not enough time for prep steps before your interview"), the stage line, and "Adding 'Before your interview' at 1:45 pm".
+   - The button is disabled while the steps run, so it can't be clicked twice.
+   - With "reduce motion" turned on, all steps show at once, already ticked, for about a second, with no animation.
+   - Screen readers hear each step as it finishes.
+3. **Plan:**
    - A heading such as "Fieldstone · Senior PM · 6 days to go", a line naming the time zone ("All times are Vancouver time (GMT-7)."), and the note when the plan starts later.
    - Buttons: Add to calendar (.ics) and Change details, with this help text: "Apple Calendar and Outlook: open the file to add it. Google Calendar: on a computer, go to Settings → Import & export → Import."
    - One card per day, in date order, ending on interview day. Each card shows the date, then each task with its time slot, title and a 1–2 line "how".

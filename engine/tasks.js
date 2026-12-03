@@ -385,6 +385,30 @@ const TASK_TEXT = {
     title: "Quick prep before your interview",
   },
 
+  // The steps shown while the plan appears, after "Make my plan" (SPEC 3).
+  // Each describes something the code really did, using the finished plan's
+  // values. {days}, {daily}, {count}, {time}, {minutes} and {stage} are filled
+  // in by app.js.
+  loading: {
+    title: "Making your plan…",
+    countingDays: "Counting the days to your interview: {days}",
+    fitting: "Fitting tasks into {daily} a day",
+    scheduling: "Scheduling {count} prep sessions",
+    schedulingOne: "Scheduling 1 prep session",
+    sameDayInterview: "Your interview is today at {time}",
+    sameDayFitting: "Fitting {minutes} of prep, starting now",
+    sameDayNoTime: "Not enough time for prep steps before your interview",
+    sameDayChecklist: "Adding \"Before your interview\" at {time}",
+    // The stage line: only shown when a stage was chosen.
+    stageAdding: "Adding {stage} tasks",                       // stage tasks were added
+    stageNoRoom: "Not enough time to add {stage} tasks",       // the plan was too short for them
+    stageLighter: "Shaping a lighter plan for a {stage}",      // First round / Phone screen
+    stageAdjusting: "Adjusting the plan for a {stage}",        // 1–2 days left, or same day
+    stageStandard: "Using the standard plan for a {stage}",    // Hiring manager interview
+    stageRoundQuestion: "Adding a question about what this round includes",   // Not sure
+    stageUnchanged: "Using the standard plan",                 // Not sure, with nothing to add it to
+  },
+
   // Messages shown on the screen. {date} is filled in by plan.js.
   notes: {
     planStartsLater: "Your plan starts on {date}, two weeks before your interview. Nothing to do until then.",

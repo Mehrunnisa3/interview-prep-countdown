@@ -324,13 +324,156 @@ function showScreen(name) {
 }
 
 
+// ─── 5b. Loading steps ─────────────────────────────────────────────────────
+// After "Make my plan" (with a valid form), a small panel lists the steps of
+// building the plan, each turning into a ✓, then the plan appears. The plan
+// is already built by then (it takes a fraction of a second); the steps use
+// its real values, so each line says what the code actually did.
+// Timing: STEP_MS per step, plus a short pause on the last ✓: 4 steps = 2 s.
+// With "reduce motion" on, all steps show at once, with no animation.
+
+const LOADING = { stepMs: 400, endPauseMs: 400, reducedMotionMs: 1200 };   // form-check.js may speed these up
+let loading = false;
+
+// 45 → "45 minutes", 60 → "1 hour", 90 → "1½ hours", 120 → "2 hours"
+function minutesText(minutes) {
+  if (minutes === 60) return "1 hour";
+  if (minutes === 90) return "1½ hours";
+  if (minutes > 60 && minutes % 60 === 0) return `${minutes / 60} hours`;
+  return `${minutes} minutes`;
+}
+
+// "Scheduling {count} prep sessions" + { count: 13 } → "Scheduling 13 prep sessions"
+function fillIn(text, values) {
+  return text.replace(/\{(\w+)\}/g, (match, key) => (key in values ? values[key] : match));
+}
+
+// The stage line, or null if no stage was chosen. It matches what the stage
+// really changed in this plan (SPEC 2.8).
+function stageStep(plan) {
+  const t = TASK_TEXT.loading;
+  const stage = plan.interviewStage;
+  if (!stage) return null;
+  const label = TASK_TEXT.interviewStages[stage];
+  const ids = plan.days.flatMap((day) => day.items.map((item) => item.id));
+
+  if (stage === "manager") return fillIn(t.stageStandard, { stage: label });
+  if (stage === "unsure") {
+    return ids.includes("confirm") || ids.includes("confirmName") ? t.stageRoundQuestion : t.stageUnchanged;
+  }
+  if (plan.sameDay && !plan.sameDayMinutes) return null;            // no prep steps to adjust
+  if (plan.sameDay || plan.daysLeft <= 2) return fillIn(t.stageAdjusting, { stage: label });
+  if (stage === "phone") return fillIn(t.stageLighter, { stage: label });
+  const stageIds = (TASK_TEXT.stageTasks[stage] || []).map((task) => task.id);
+  return fillIn(ids.some((id) => stageIds.includes(id)) ? t.stageAdding : t.stageNoRoom, { stage: label });
+}
+
+// The list of steps for this plan.
+function loadingSteps(plan) {
+  const t = TASK_TEXT.loading;
+  const steps = [];
+
+  if (plan.sameDay) {
+    const items = plan.days[0].items;
+    const interview = items.find((item) => item.kind === "interview");
+    const checklist = items.find((item) => item.kind === "checklist");
+    steps.push(fillIn(t.sameDayInterview, { time: formatMinutes(interview.startMinutes) }));
+    steps.push(plan.sameDayMinutes
+      ? fillIn(t.sameDayFitting, { minutes: minutesText(plan.sameDayMinutes) })
+      : t.sameDayNoTime);
+    const stage = stageStep(plan);
+    if (stage) steps.push(stage);
+    steps.push(fillIn(t.sameDayChecklist, { time: formatMinutes(checklist.startMinutes) }));
+    return steps;
+  }
+
+  // A prep session = a day with prep tasks on it (not counting the day
+  // before, unless tasks were moved onto it, or interview day).
+  const sessions = plan.days.filter((day) =>
+    day.kind !== "interview" && day.items.some((item) => item.id !== "dayBefore")).length;
+  steps.push(fillIn(t.countingDays, { days: daysText(plan.daysLeft) }));
+  steps.push(fillIn(t.fitting, { daily: minutesText(plan.dailyMinutes) }));
+  const stage = stageStep(plan);
+  if (stage) steps.push(stage);
+  steps.push(sessions === 1 ? t.schedulingOne : fillIn(t.scheduling, { count: sessions }));
+  return steps;
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+// One line in the panel: a marker (pulsing ring, then ✓) and the text.
+function loadingStepItem(text, state) {
+  const li = el("li", `loading-step ${state}`);
+  const icon = el("span", "loading-icon");
+  icon.setAttribute("aria-hidden", "true");        // the announcer speaks the steps instead
+  li.append(icon, el("span", null, text));
+  return li;
+}
+
+// Shows the steps, then resolves (a Promise) when it's time to show the plan.
+function showLoadingSteps(steps) {
+  return new Promise((resolve) => {
+    const button = byId("make-plan-button");
+    const list = byId("loading-steps");
+    const announcer = byId("loading-announcer");
+    const say = (text) => announcer.append(el("p", null, text));   // queued for screen readers
+
+    loading = true;
+    button.disabled = true;
+    byId("details-form").setAttribute("aria-busy", "true");
+    byId("loading-title").textContent = TASK_TEXT.loading.title;
+    list.replaceChildren();
+    announcer.replaceChildren();
+    byId("loading-panel").hidden = false;
+    say(TASK_TEXT.loading.title);
+
+    const finish = () => {
+      loading = false;
+      button.disabled = false;
+      byId("details-form").removeAttribute("aria-busy");
+      byId("loading-panel").hidden = true;
+      resolve();
+    };
+
+    if (prefersReducedMotion()) {
+      for (const text of steps) {
+        list.append(loadingStepItem(text, "is-done"));
+        say(text);
+      }
+      setTimeout(finish, LOADING.reducedMotionMs);
+      return;
+    }
+
+    // One step at a time: it appears with a pulsing ring, then gets its ✓.
+    let i = 0;
+    const next = () => {
+      if (i > 0) {
+        list.lastChild.className = "loading-step is-done";
+        say(steps[i - 1]);
+      }
+      if (i === steps.length) {
+        setTimeout(finish, LOADING.endPauseMs);
+        return;
+      }
+      list.append(loadingStepItem(steps[i], "is-active"));
+      i++;
+      setTimeout(next, LOADING.stepMs);
+    };
+    next();
+  });
+}
+
+
 // ─── 6. Wiring up the events ───────────────────────────────────────────────
 
 setUpForm();
 
 // "Make my plan"
-byId("details-form").addEventListener("submit", (event) => {
+byId("details-form").addEventListener("submit", async (event) => {
   event.preventDefault();              // stop the browser reloading the page
+  if (loading) return;                 // already making a plan: ignore a second click
 
   const input = readForm();
   const now = new Date();
@@ -354,7 +497,9 @@ byId("details-form").addEventListener("submit", (event) => {
     return;                            // no plan until everything is fixed
   }
 
-  currentPlan = buildPlan(input, now, timeZone);
+  const plan = buildPlan(input, now, timeZone);
+  await showLoadingSteps(loadingSteps(plan));
+  currentPlan = plan;
   renderPlan(currentPlan, toDateString(now, timeZone));
   showScreen("plan");
 });
