@@ -144,6 +144,7 @@ input, select {
   border-radius: var(--radius-small);
 }
 input:hover, select:hover { border-color: var(--muted); }
+input::placeholder { color: var(--muted); opacity: 1; }   /* readable: 4.5:1 or better */
 
 /* Keyboard focus: a clear soft-blue ring on everything you can tab to. */
 input:focus-visible, select:focus-visible,

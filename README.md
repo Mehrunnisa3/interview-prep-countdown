@@ -17,6 +17,7 @@ The project is split in two. `engine/` is the reusable part: it works out the pl
 ```
 engine/          The engine: no page code (no document or window)
   tasks.js       All task titles and "how" text, in one place for easy editing
+  roles.js       Common job titles grouped by family (the Role field's suggestions)
   plan.js        The plan rules: days left, daily time budget, interview stage,
                  which tasks fit where, same-day mode, time zones
   ics.js         The plan's calendar events, and the calendar file as text
@@ -38,7 +39,7 @@ SPEC.md          The full rules
 
 ### Reusing the engine
 
-Another app can copy the `engine/` folder and use it without this page. Load the three files in this order: each one uses the one before it.
+Another app can copy the `engine/` folder and use it without this page. Load the three plan files in this order: each one uses the one before it. `roles.js` stands alone: load it if you want the role suggestions (`ROLE_SUGGESTIONS`) or a role's family (`roleFamily("UX Designer")` → `"Design"`).
 
 ```html
 <script src="engine/tasks.js"></script>

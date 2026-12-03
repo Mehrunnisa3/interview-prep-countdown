@@ -805,6 +805,38 @@
     backToForm();
     check("Change details keeps the company and role",
       $("company").value === "Fieldstone" && $("role").value === "Senior PM");
+
+    // 9. Role: free text with type-ahead suggestions.
+    const roleInput = $("role");
+    const suggestions = [...$("role-suggestions").querySelectorAll("option")].map((o) => o.value);
+    const allRoles = ROLE_SUGGESTIONS.flatMap((g) => g.roles);
+    check("Role suggests about 40 roles from engine/roles.js, in a native list linked to the field",
+      roleInput.type === "text" && roleInput.list === $("role-suggestions") && $("role-suggestions").tagName === "DATALIST" &&
+      suggestions.length === allRoles.length && suggestions.length >= 35 && suggestions.length <= 45 &&
+      suggestions.includes("UX Designer") && suggestions.includes("Customer Support Representative"),
+      `${suggestions.length} suggestions`);
+    check("Role placeholder and helper text, linked for screen readers",
+      roleInput.placeholder === "Start typing, e.g. UX Designer" &&
+      $("role-hint").textContent === "Pick a suggestion or type your own." &&
+      roleInput.getAttribute("aria-describedby").split(" ").includes("role-hint"));
+    check("The placeholder is readable (same colour as other muted text)",
+      getComputedStyle(roleInput, "::placeholder").color === token("--muted"));
+    check("Every role has a family (kept for later; the plan doesn't use it yet)",
+      ROLE_SUGGESTIONS.every((g) => g.family && g.roles.length) &&
+      roleFamily("ux designer") === "Design" && roleFamily("Data Engineer") === "Engineering" &&
+      roleFamily("Underwater Basket Weaver") === null);
+
+    // Any role still works, including one that isn't suggested.
+    set("role", "Underwater Basket Weaver");
+    set("interviewDate", addDays(today, 5));
+    submit();
+    const customOk = await planShown();
+    check("A role that isn't in the list is accepted and used in the plan",
+      customOk && $("plan-heading").textContent === "Fieldstone · Underwater Basket Weaver" &&
+      [...document.querySelectorAll("#plan-days .item-title")].some((t) => t.textContent.includes("Underwater Basket Weaver")),
+      $("plan-heading").textContent);
+    backToForm();
+    set("role", "Senior PM");
   } catch (error) {
     check("The form check ran to the end", false, error.message);
   } finally {

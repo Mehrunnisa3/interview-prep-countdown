@@ -11,7 +11,7 @@
 | Interview date | Yes | Today or later; a past date shows an error | — |
 | Interview time | No | Used for the interview event itself. **New:** if the interview is today, the time must still be ahead | 9:00 am |
 | Company | Yes | 1–80 characters | — |
-| Role | Yes | 1–80 characters | — |
+| Role | Yes | 1–80 characters. **New:** free text with type-ahead suggestions (a native suggestion list of 39 common roles from `engine/roles.js`, grouped by family); any role can still be typed. Placeholder "Start typing, e.g. UX Designer", helper text "Pick a suggestion or type your own." | — |
 | **New** Interview stage | No | "Which stage is this interview?" First round / Phone screen, Hiring manager interview, Skills test / Technical round, Team or panel interview, Final round, Not sure. Helper text under it: "Not sure? Pick the closest. Your invite email usually says who you're meeting." Replaces "Interview type" (section 2.8) | Skipped: the standard plan |
 | Daily prep time | No | Two questions: "What time of day?" and "How long can you prepare each day?" **New:** the length is the total time the user can spend each day, and it decides how much fits in a day (section 2.3). Lengths: 15, 30, 45 min, 1 h, 1½ h, **New:** 2 h | 6:00 pm, 45 min |
 | **New** Same-day prep time | Only when the interview is today | Replaces Daily prep time: "How much time can you spend preparing?" 15, 30 or 60 min (section 2.7) | 30 min |
@@ -281,6 +281,10 @@ Accounts and saving plans; using the posting or the user's Prept facts; AI-writt
 ## 7. Open questions for the next version
 
 These came up while building and testing the prototype.
+
+**Use role family to tailor practice tasks?**
+
+`engine/roles.js` groups the role suggestions into families (Engineering, Data, Design, Product & project, Business, Other common). The plan doesn't use the family yet. It could, for example, suggest coding practice for Engineering roles, a portfolio walk-through for Design, or a case question for Product roles, even when no interview stage is chosen. Typed roles that aren't in the list have no family, so the plan would need a sensible default for them.
 
 **Who controls the time?**
 

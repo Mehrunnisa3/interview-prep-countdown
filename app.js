@@ -27,6 +27,17 @@ function setUpForm() {
     stageSelect.append(new Option(label, value));
   }
 
+  // Role suggestions come from engine/roles.js, in family order. The field
+  // stays free text: the browser shows matching suggestions as you type.
+  const roleList = byId("role-suggestions");
+  for (const group of ROLE_SUGGESTIONS) {
+    for (const role of group.roles) {
+      const option = document.createElement("option");
+      option.value = role;
+      roleList.append(option);
+    }
+  }
+
   updateDateMin();
   showZone();
   updateMode();
