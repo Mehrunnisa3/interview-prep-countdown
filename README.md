@@ -80,6 +80,9 @@ Another app can copy the `engine/` folder and use it without this page. Load the
 - **What it does:** makes a calendar called "Interview prep" and adds every event of the plan (the same events, titles, notes and reminders as the `.ics` file), in the plan's time zone. Each event has a fixed ID made from the plan, so adding again updates events instead of duplicating them. After "Change details", adding again removes the old plan's events and adds the new ones. Events the user adds to that calendar themselves are left alone.
 - **Nothing stored:** the token is used once and thrown away. The only thing kept in the browser is the "Interview prep" calendar's ID, so the next sync reuses that calendar.
 - **Only on the live site:** opened from a file or a local server, the button explains that Google sync needs the live site and points to the download link.
+- **Main button by device:** on iPhone, iPad and Mac the main button is "Add to Apple Calendar" (the calendar file) and Google is a small link under it; everywhere else, Google is the main button and the file is the small link.
+
+**Privacy:** You can remove this app's access anytime at https://myaccount.google.com/permissions.
 
 **Status: Testing mode.** The Google Cloud project is in Testing, so only accounts added as test users can connect. Anyone else sees Google's warning and can't connect; the page then suggests downloading the calendar file instead. To open it to everyone, the next step is **Google verification**, which needs:
 - a privacy policy page on the site;

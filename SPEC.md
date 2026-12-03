@@ -206,7 +206,7 @@ The optional question "Which stage is this interview?" shapes the plan. The tabl
    - Screen readers hear each step as it finishes.
 3. **Plan** (New layout):
    - **Layout:** page at most about 1200px wide, centred. On wide screens (960px and up), two columns: the summary card on the left (320px, stays in view while scrolling) and the days on the right. On phones, one column: summary, then the days. Task text keeps a reading width of about 70 characters.
-   - **Summary card:** "Company · Role"; the stage, shown as a badge ("Stage not chosen" if skipped); the countdown ("20 days to go" or "Interview today"); prep sessions and total prep time ("13 sessions · about 10 hours"); the time zone line; the "plan starts on…" note when relevant; **New:** "Add to Google Calendar" (main button, section 4) with its help text and status line, then a small link "Use Apple Calendar or Outlook? Download the calendar file" with the calendar help text, then Change details.
+   - **Summary card:** "Company · Role"; the stage, shown as a badge ("Stage not chosen" if skipped); the countdown ("20 days to go" or "Interview today"); prep sessions and total prep time ("13 sessions · about 10 hours"); the time zone line; the "plan starts on…" note when relevant; **New:** the calendar buttons (section 4), then Change details.
      - A session is a day with prep tasks (the logistics-only day before and interview day don't count). Total prep time adds up the prep tasks only, to the nearest half hour once it's an hour or more.
    - **Day strip:** one chip per day (weekday, date, and "Prep", "Day before" or "Interview"), in a row that scrolls sideways: swipe on phones, arrow buttons on laptops. The interview chip has a star and an accent border. Today's chip is selected by default, or the first day if the plan starts later. Left/Right arrow keys move between chips, Home/End jump to the first/last (the standard tabs pattern).
    - **Selected day:** "Sun 6 Dec · Day 1 of 15", its tags, and each task with its time, title and "how". Previous day and Next day buttons.
@@ -217,7 +217,14 @@ The optional question "Which stage is this interview?" shapes the plan. The tabl
 
 ## 4. Calendar
 
-The plan reaches the calendar in two ways, with exactly the same events: Google Calendar sync (main button) and an .ics file download (small link, for Apple Calendar, Outlook and others).
+The plan reaches the calendar in two ways, with exactly the same events: Google Calendar sync and an .ics file download (for Apple Calendar, Outlook and others). The main button depends on the device:
+
+| Device | Main button | Small link under it |
+| --- | --- | --- |
+| iPhone, iPad, Mac | "Add to Apple Calendar" (the .ics download, which opens in Apple Calendar) | "Use Google Calendar? Add to Google Calendar" |
+| Everything else | "Add to Google Calendar" | "Use Apple Calendar or Outlook? Download the calendar file" |
+
+The device is read from the browser's reported platform; iPads report themselves as a Mac, which gives the same layout.
 
 ### 4.1 Google Calendar sync (New)
 
@@ -227,11 +234,11 @@ The plan reaches the calendar in two ways, with exactly the same events: Google 
 - **No duplicates:** each event has a fixed ID made from the plan (date + task), so adding the plan again updates the events. Events the app added earlier that are no longer in the plan are deleted, so after "Change details" the calendar shows only the new plan. Events the user added to that calendar themselves are never touched.
 - **Nothing kept:** the token is used for that one sync and never stored. The only thing the browser keeps is the "Interview prep" calendar's ID (localStorage), so the next sync reuses it. No client secret exists or is used.
 - **Screen:**
-  - Button "Add to Google Calendar", with "Google will ask you to allow access. We only add events to a new 'Interview prep' calendar." under it.
-  - While working: button disabled, spinner, "Adding 17 events…".
-  - Success: "✓ 17 events added to your Google Calendar." and "Open Google Calendar" (calendar.google.com, new tab).
+  - "Add to Google Calendar" (main button or small link, by device), with "Google will ask you to allow access. We only add events to a new 'Interview prep' calendar." under it.
+  - While working: disabled, spinner, "Adding your plan…" (no counts).
+  - Success: "✓ Your plan is in Google Calendar." and "Open Google Calendar" (calendar.google.com, new tab).
   - Problems, in plain words, with the button usable again:
-    - Pop-up closed or access not allowed: "Calendar not connected. You can try again or download the file."
+    - Pop-up closed or access not allowed: "Calendar not connected. This app is in testing, so only approved Google accounts can connect for now. You can try again or download the calendar file."
     - Google answers 403 (for example, not an approved test user): "This app is in testing, so only approved accounts can connect for now. Download the calendar file instead."
     - Network or anything else: "Something went wrong adding your plan. Try again or download the file."
   - Opened from a file (file://) or a local server: the button stays, and clicking it says "Google sync only works on the live site" and points to the download link.

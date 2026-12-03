@@ -30,6 +30,7 @@ function setUpForm() {
   updateDateMin();
   showZone();
   updateMode();
+  applyCalendarLayout(isAppleDevice());
 }
 
 // Stop the date picker offering past days. "Today" depends on the time zone.
@@ -487,8 +488,11 @@ function showScreen(name) {
 // the status line under it.
 
 const GOOGLE_MESSAGES = {
-  local: "Google sync only works on the live site. Use “Download the calendar file” below instead.",
-  notConnected: "Calendar not connected. You can try again or download the file.",
+  local: "Google sync only works on the live site. Download the calendar file instead.",
+  working: "Adding your plan…",
+  success: "✓ Your plan is in Google Calendar.",
+  notConnected: "Calendar not connected. This app is in testing, so only approved Google accounts can connect " +
+    "for now. You can try again or download the calendar file.",
   testing: "This app is in testing, so only approved accounts can connect for now. Download the calendar file instead.",
   other: "Something went wrong adding your plan. Try again or download the file.",
 };
@@ -516,7 +520,30 @@ function setGoogleBusy(busy, text) {
   byId("google-button-text").textContent = busy ? text : "Add to Google Calendar";
 }
 
-const eventsText = (n) => `${n} event${n === 1 ? "" : "s"}`;
+// ── Which calendar button comes first ──
+// Apple devices (iPhone, iPad, Mac) open the calendar file straight in Apple
+// Calendar, so there "Add to Apple Calendar" (the .ics download) is the main
+// button and Google is a small link. Everywhere else, Google is the main
+// button and the file is the small link. (iPads report themselves as a Mac,
+// which still gives the Apple layout.)
+
+function isAppleDevice() {
+  const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+  return /mac|iphone|ipad|ipod/i.test(platform) || /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+}
+
+function applyCalendarLayout(apple) {
+  const googleBlock = byId("google-block");
+  const fileBlock = byId("file-block");
+  const [main, other] = apple ? [fileBlock, googleBlock] : [googleBlock, fileBlock];
+  byId("calendar-actions").prepend(main, other);     // main first; "Change details" stays last
+  main.classList.add("is-main");
+  other.classList.remove("is-main");
+
+  byId("google-button").className = apple ? "link-button" : "button primary full";
+  byId("download-button").className = apple ? "button primary full" : "link-button";
+  byId("download-button").textContent = apple ? "Add to Apple Calendar" : "Download the calendar file";
+}
 
 async function addToGoogleCalendar() {
   if (!currentPlan || googleBusy) return;
@@ -527,10 +554,10 @@ async function addToGoogleCalendar() {
   // Note: syncPlanToGoogle opens Google's pop-up straight away, still inside
   // this click, so browsers allow it.
   setGoogleStatus("", "");
-  setGoogleBusy(true, `Adding ${eventsText(calendarEvents(currentPlan).length)}…`);
+  setGoogleBusy(true, GOOGLE_MESSAGES.working);
   try {
-    const added = await syncPlanToGoogle(currentPlan);
-    setGoogleStatus("success", `✓ ${eventsText(added)} added to your Google Calendar.`,
+    await syncPlanToGoogle(currentPlan);
+    setGoogleStatus("success", GOOGLE_MESSAGES.success,
       { text: "Open Google Calendar", href: "https://calendar.google.com" });
   } catch (error) {
     setGoogleStatus("error", GOOGLE_MESSAGES[error.kind] || GOOGLE_MESSAGES.other);

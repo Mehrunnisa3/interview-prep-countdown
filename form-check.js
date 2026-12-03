@@ -208,8 +208,10 @@
         items[0].querySelector(".item-time").textContent);
       check("Checklist is called 'Before your interview'",
         items.some((i) => i.querySelector(".item-title").textContent === "Before your interview"));
-      check("Same day: 'Add to Google Calendar' is the main button; the file is a small link",
-        $("google-button").classList.contains("primary") && $("download-button").classList.contains("link-button"));
+      check("Same day: the same calendar buttons as any plan (main button for this device, small link for the other)",
+        isAppleDevice()
+          ? $("download-button").classList.contains("primary") && $("google-button").classList.contains("link-button")
+          : $("google-button").classList.contains("primary") && $("download-button").classList.contains("link-button"));
       check("The time zone line is shown", /^All times are /.test($("plan-zone").textContent),
         $("plan-zone").textContent);
     } else {
@@ -371,16 +373,34 @@
     check("No stage: the summary says 'Stage not chosen'", $("plan-stage").textContent === "Stage not chosen");
     check("2 hours a day: all 8 tasks, 2 extra practice, Confirm, day before, checklist, interview",
       allItems === 14, `${allItems} items`);
-    check("'Add to Google Calendar' is the main button, with its help text",
-      $("google-button").classList.contains("primary") &&
-      $("google-button-text").textContent === "Add to Google Calendar" &&
+    // Calendar buttons by device. Both layouts are checked, whatever this
+    // device is; then the page goes back to the layout for this device.
+    const lineText = (block) => $(block).querySelector(".calendar-line").innerText.replace(/\s+/g, " ").trim();
+    const blockOrder = () => [...$("calendar-actions").children].map((c) => c.id).filter(Boolean).join(", ");
+
+    applyCalendarLayout(false);
+    check("Not Apple: main button 'Add to Google Calendar', with its help text",
+      $("google-button").classList.contains("primary") && lineText("google-block") === "Add to Google Calendar" &&
       $("google-help").textContent.trim() ===
         "Google will ask you to allow access. We only add events to a new 'Interview prep' calendar." &&
       $("google-button").getAttribute("aria-describedby") === "google-help");
-    check("The .ics file is a small link: 'Use Apple Calendar or Outlook? Download the calendar file'",
+    check("Not Apple: small link under it, 'Use Apple Calendar or Outlook? Download the calendar file'",
       $("download-button").classList.contains("link-button") &&
-      $("download-button").closest(".download-line").textContent.replace(/\s+/g, " ").trim() ===
-        "Use Apple Calendar or Outlook? Download the calendar file");
+      lineText("file-block") === "Use Apple Calendar or Outlook? Download the calendar file" &&
+      blockOrder().startsWith("google-block, file-block"), blockOrder());
+
+    applyCalendarLayout(true);
+    check("iPhone/iPad/Mac: main button 'Add to Apple Calendar' (the calendar file)",
+      $("download-button").classList.contains("primary") && lineText("file-block") === "Add to Apple Calendar");
+    check("iPhone/iPad/Mac: small link under it, 'Use Google Calendar? Add to Google Calendar'",
+      $("google-button").classList.contains("link-button") &&
+      lineText("google-block") === "Use Google Calendar? Add to Google Calendar" &&
+      blockOrder().startsWith("file-block, google-block"), blockOrder());
+    checkContrast("Text contrast is at least 4.5:1 (summary, Apple layout)", document.querySelector(".summary"));
+
+    applyCalendarLayout(isAppleDevice());
+    check(`This device gets its layout (${isAppleDevice() ? "Apple" : "not Apple"})`,
+      $(isAppleDevice() ? "download-button" : "google-button").classList.contains("primary"));
     check("Google sync settings: client ID in config.js, the narrowest scope",
       typeof GOOGLE_CLIENT_ID === "string" && GOOGLE_CLIENT_ID.endsWith(".apps.googleusercontent.com") &&
       GOOGLE_SCOPE === "https://www.googleapis.com/auth/calendar.app.created");
@@ -487,8 +507,8 @@
 
       // First sync: makes the calendar and adds every event.
       const first = await runSync();
-      check(`While syncing: button disabled, spinner, "Adding ${n} events…"`,
-        first.busy.disabled && first.busy.spinner && first.busy.text === `Adding ${n} events…`, first.busy.text);
+      check("While syncing: button disabled, spinner, 'Adding your plan…' (no count)",
+        first.busy.disabled && first.busy.spinner && first.busy.text === "Adding your plan…", first.busy.text);
       const calendarId = [...fake.calendars.keys()][0];
       const calendar = fake.calendars.get(calendarId);
       check("Makes one calendar called 'Interview prep' in the plan's time zone, and remembers its ID",
@@ -511,8 +531,8 @@
       check("Each event: same title, notes, local time + time zone, and pop-up reminder as the .ics", matches);
       check("Calls the Calendar API with the token from Google's pop-up",
         first.requests.every((r) => r.auth === "Bearer test-token-123"));
-      check("Success: '✓ … added to your Google Calendar.' with 'Open Google Calendar' in a new tab",
-        $("google-status").textContent.startsWith(`✓ ${n} events added to your Google Calendar.`) &&
+      check("Success: '✓ Your plan is in Google Calendar.' with 'Open Google Calendar' in a new tab",
+        $("google-status").textContent === "✓ Your plan is in Google Calendar. Open Google Calendar" &&
         $("google-status").classList.contains("is-success") &&
         $("google-status").querySelector("a").href === "https://calendar.google.com/" &&
         $("google-status").querySelector("a").target === "_blank" && !$("google-button").disabled,
@@ -557,7 +577,10 @@
           $("google-status").textContent);
       };
       await failure(() => { fake.popupClosed = true; }, GOOGLE_MESSAGES.notConnected,
-        "Pop-up closed: 'Calendar not connected. You can try again or download the file.'");
+        "Pop-up closed or denied: 'Calendar not connected. This app is in testing, … download the calendar file.'");
+      check("…in exactly those words",
+        GOOGLE_MESSAGES.notConnected === "Calendar not connected. This app is in testing, so only approved Google " +
+          "accounts can connect for now. You can try again or download the calendar file.");
       await failure(() => { fake.failWith = 403; }, GOOGLE_MESSAGES.testing,
         "Google says 403 (not a test user): the 'app is in testing' message");
       await failure(() => { fake.failWith = "network"; }, GOOGLE_MESSAGES.other,

@@ -227,8 +227,14 @@ input:focus-visible, select:focus-visible,
 .sync-status a:hover { color: var(--accent-hover); text-decoration-thickness: 2px; }
 .sync-status a:active { color: var(--accent-pressed); }
 .sync-status a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.download-line { margin: 6px 0 0; font-size: 0.95rem; }
-.download-line .link-button { font-size: inherit; }
+/* Calendar options: the main one (big button) comes first; the other is a
+   small "Use …? link" line under it. */
+.calendar-block { display: grid; gap: 8px; }
+.calendar-block + .calendar-block { margin-top: 8px; }
+.calendar-line { margin: 0; font-size: 0.95rem; }
+.calendar-line .link-button { font-size: inherit; }
+.calendar-block.is-main .calendar-question { display: none; }
+.calendar-block.is-main .calendar-line { display: flex; }
 
 /* Right column */
 .plan-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }

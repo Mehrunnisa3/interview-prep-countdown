@@ -126,28 +126,38 @@
         <p class="zone-line" id="plan-zone"></p>
         <p class="note" id="plan-note" hidden></p>
 
-        <div class="actions">
+        <!-- Two ways into a calendar. app.js shows the right one first, as the main
+             button (Apple devices: the calendar file; everything else: Google), and
+             the other one under it as a small link with its question. -->
+        <div class="actions" id="calendar-actions">
           <!-- Google Calendar sync (google-calendar.js) -->
-          <button type="button" id="google-button" class="button primary full" aria-describedby="google-help">
-            <span class="button-spinner" id="google-spinner" aria-hidden="true" hidden></span>
-            <span id="google-button-text">Add to Google Calendar</span>
-          </button>
-          <p class="help" id="google-help">
-            Google will ask you to allow access. We only add events to a new 'Interview prep' calendar.
-          </p>
-          <!-- Progress, success and problems, read out by screen readers too -->
-          <p class="sync-status" id="google-status" role="status" aria-live="polite" hidden></p>
+          <div class="calendar-block" id="google-block">
+            <p class="calendar-line">
+              <span class="calendar-question">Use Google Calendar?</span>
+              <button type="button" id="google-button" class="button primary full" aria-describedby="google-help">
+                <span class="button-spinner" id="google-spinner" aria-hidden="true" hidden></span>
+                <span id="google-button-text">Add to Google Calendar</span>
+              </button>
+            </p>
+            <p class="help" id="google-help">
+              Google will ask you to allow access. We only add events to a new 'Interview prep' calendar.
+            </p>
+            <!-- Progress, success and problems, read out by screen readers too -->
+            <p class="sync-status" id="google-status" role="status" aria-live="polite" hidden></p>
+          </div>
 
-          <!-- The .ics file, for other calendar apps -->
-          <p class="download-line">
-            Use Apple Calendar or Outlook?
-            <button type="button" id="download-button" class="link-button"
-                    aria-describedby="calendar-help">Download the calendar file</button>
-          </p>
-          <p class="help" id="calendar-help">
-            Apple Calendar and Outlook: open the file to add it.
-            Google Calendar: on a computer, go to Settings → Import &amp; export → Import.
-          </p>
+          <!-- The .ics file: Apple Calendar, Outlook and other calendar apps -->
+          <div class="calendar-block" id="file-block">
+            <p class="calendar-line">
+              <span class="calendar-question">Use Apple Calendar or Outlook?</span>
+              <button type="button" id="download-button" class="link-button"
+                      aria-describedby="calendar-help">Download the calendar file</button>
+            </p>
+            <p class="help" id="calendar-help">
+              Apple Calendar and Outlook: open the file to add it.
+              Google Calendar: on a computer, go to Settings → Import &amp; export → Import.
+            </p>
+          </div>
 
           <button type="button" id="change-button" class="button secondary full">Change details</button>
         </div>
