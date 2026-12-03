@@ -110,24 +110,69 @@
 
   <!-- Screen 2: the plan (hidden until the form is sent) -->
   <section id="plan-screen" aria-labelledby="plan-heading" hidden>
-    <h1 id="plan-heading" tabindex="-1"></h1>
-    <p class="zone-line" id="plan-zone"></p>
-    <p class="note" id="plan-note" hidden></p>
+    <div class="plan-layout">
 
-    <div class="actions">
-      <div class="action-buttons">
-        <button type="button" id="download-button" class="button primary"
-                aria-describedby="calendar-help">Add to calendar (.ics)</button>
-        <button type="button" id="change-button" class="button secondary">Change details</button>
+      <!-- Left (wide screens): the summary card, which stays in view while scrolling -->
+      <aside class="summary card" aria-labelledby="plan-heading">
+        <h1 id="plan-heading" tabindex="-1"></h1>
+        <p class="summary-stage">
+          <span class="summary-label">Stage</span>
+          <span class="stage-badge" id="plan-stage"></span>
+        </p>
+        <dl class="summary-stats">
+          <div><dt>Countdown</dt><dd id="plan-countdown"></dd></div>
+          <div><dt>Prep</dt><dd id="plan-sessions"></dd></div>
+        </dl>
+        <p class="zone-line" id="plan-zone"></p>
+        <p class="note" id="plan-note" hidden></p>
+
+        <div class="actions">
+          <div class="action-buttons">
+            <button type="button" id="download-button" class="button primary"
+                    aria-describedby="calendar-help">Add to calendar (.ics)</button>
+            <button type="button" id="change-button" class="button secondary">Change details</button>
+          </div>
+          <p class="help" id="calendar-help">
+            Apple Calendar and Outlook: open the file to add it.
+            Google Calendar: on a computer, go to Settings → Import &amp; export → Import.
+          </p>
+        </div>
+      </aside>
+
+      <!-- Right: the days -->
+      <div class="plan-main">
+        <div class="plan-toolbar">
+          <h2 class="plan-main-title" id="plan-main-title">Your plan</h2>
+          <button type="button" class="link-button" id="view-toggle"
+                  aria-controls="day-view plan-days">See full plan as a list</button>
+        </div>
+
+        <!-- One day at a time: a strip of day chips (tabs) and the selected day -->
+        <div id="day-view">
+          <div class="strip-wrap">
+            <!-- The arrows only scroll the strip (keyboard users use the arrow keys on the chips) -->
+            <button type="button" class="strip-arrow" id="strip-back" tabindex="-1" aria-hidden="true">‹</button>
+            <div class="day-strip" id="day-strip" role="tablist" aria-label="Days in your plan"></div>
+            <button type="button" class="strip-arrow" id="strip-forward" tabindex="-1" aria-hidden="true">›</button>
+          </div>
+
+          <section class="day-panel card" id="day-panel" role="tabpanel">
+            <div class="day-panel-head">
+              <h3 class="day-panel-title" id="day-panel-title"></h3>
+              <div class="tags" id="day-panel-tags"></div>
+            </div>
+            <ul class="items" id="day-panel-items"></ul>
+            <div class="day-nav">
+              <button type="button" class="button secondary" id="day-prev">← Previous day</button>
+              <button type="button" class="button secondary" id="day-next">Next day →</button>
+            </div>
+          </section>
+        </div>
+
+        <!-- The whole plan as a list (the "See full plan as a list" view) -->
+        <ol class="days" id="plan-days" aria-labelledby="plan-main-title" hidden></ol>
       </div>
-      <p class="help" id="calendar-help">
-        Apple Calendar and Outlook: open the file to add it.
-        Google Calendar: on a computer, go to Settings → Import &amp; export → Import.
-      </p>
     </div>
-
-    <!-- One card per day, filled in by app.js -->
-    <ol class="days" id="plan-days"></ol>
   </section>
 </main>
 

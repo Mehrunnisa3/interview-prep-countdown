@@ -37,6 +37,43 @@
   const stepItems = () => [...document.querySelectorAll("#loading-steps .loading-step")];
   const stepTexts = () => stepItems().map((li) => li.textContent);
 
+  // Text contrast (WCAG AA): every visible piece of text inside `root` must
+  // have a contrast ratio of at least 4.5:1 against what's behind it.
+  // Disabled buttons are exempt, as WCAG allows.
+  const rgb = (css) => {
+    const parts = css.match(/[\d.]+/g).map(Number);
+    return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+  };
+  const over = (top, bottom) => ({
+    r: top.r * top.a + bottom.r * (1 - top.a), g: top.g * top.a + bottom.g * (1 - top.a),
+    b: top.b * top.a + bottom.b * (1 - top.a), a: 1,
+  });
+  const luminance = ({ r, g, b }) => {
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const backgroundBehind = (node) => {
+    const layers = [];
+    for (let n = node; n; n = n.parentElement) {
+      const c = rgb(getComputedStyle(n).backgroundColor);
+      if (c.a > 0) { layers.push(c); if (c.a === 1) break; }
+    }
+    return layers.reverse().reduce((bg, layer) => over(layer, bg), { r: 255, g: 255, b: 255, a: 1 });
+  };
+  function checkContrast(label, root) {
+    let worst = { ratio: 21, text: "" };
+    for (const node of root.querySelectorAll("*")) {
+      const hasText = [...node.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim());
+      if (!hasText || !node.getClientRects().length || node.closest("button:disabled, .visually-hidden")) continue;
+      const bg = backgroundBehind(node);
+      const fg = over(rgb(getComputedStyle(node).color), bg);
+      const [l1, l2] = [luminance(fg), luminance(bg)].sort((a, b) => b - a);
+      const ratio = (l1 + 0.05) / (l2 + 0.05);
+      if (ratio < worst.ratio) worst = { ratio, text: node.textContent.trim().slice(0, 40) };
+    }
+    check(label, worst.ratio >= 4.5, `lowest ${worst.ratio.toFixed(2)}:1, "${worst.text}"`);
+  }
+
   // Loading speed: fast for most checks, real for one.
   const realTiming = { ...LOADING };
   const fast = () => Object.assign(LOADING, { stepMs: 10, endPauseMs: 10, reducedMotionMs: 10 });
@@ -67,6 +104,7 @@
     check("Daily prep labels ask 'What time of day?' and 'How long can you prepare each day?'",
       labelOf("prepTime") === "What time of day?" && labelOf("prepMinutes") === "How long can you prepare each day?",
       `"${labelOf("prepTime")}" / "${labelOf("prepMinutes")}"`);
+    checkContrast("Text contrast is at least 4.5:1 (form)", $("form-screen"));
     check("Loading overlay is hidden; it's a dialog with a polite live region for screen readers",
       $("loading-overlay").hidden && $("loading-card").getAttribute("role") === "dialog" &&
       $("loading-card").getAttribute("aria-modal") === "true" &&
@@ -147,9 +185,17 @@
 
       // A "take a break" line appears only if the gap before the checklist is
       // 5 minutes or more, which depends on the exact minute this runs.
-      const items = [...document.querySelectorAll(".item:not(.item--break)")];
-      const breakLine = document.querySelector(".item-break");
-      check("Heading ends 'Interview today'", $("plan-heading").textContent.endsWith("Interview today"));
+      const items = [...document.querySelectorAll("#day-panel-items .item:not(.item--break)")];
+      const breakLine = document.querySelector("#day-panel-items .item-break");
+      check("Summary: 'Fieldstone · Senior PM', 'Interview today', 'Stage not chosen', 1 session",
+        $("plan-heading").textContent === "Fieldstone · Senior PM" &&
+        $("plan-countdown").textContent === "Interview today" &&
+        $("plan-stage").textContent === "Stage not chosen" && /^1 session · 15 minutes$/.test($("plan-sessions").textContent),
+        `${$("plan-countdown").textContent} / ${$("plan-stage").textContent} / ${$("plan-sessions").textContent}`);
+      check("Same day uses the same layout with a single day (1 chip, Day 1 of 1, Previous/Next off)",
+        document.querySelectorAll("#day-strip .day-chip").length === 1 &&
+        $("day-panel-title").textContent.endsWith("· Day 1 of 1") && $("day-prev").disabled && $("day-next").disabled,
+        $("day-panel-title").textContent);
       check("Plan has the 4 steps of the 15-minute list, the checklist and the interview",
         items.length === 6, `${items.length} items`);
       check("Break line, if shown, says when you're done and until when",
@@ -213,6 +259,92 @@
       `${announced.length} announcements`);
     fast();
 
+    // The plan screen for this plan (20 days, Final round, 45 minutes a day).
+    check("Summary: company · role, the stage, the countdown",
+      $("plan-heading").textContent === "Fieldstone · Senior PM" && $("plan-stage").textContent === "Final round" &&
+      $("plan-countdown").textContent === "20 days to go",
+      `${$("plan-heading").textContent} / ${$("plan-stage").textContent} / ${$("plan-countdown").textContent}`);
+    check("Summary: 13 sessions · about 10 hours (13 × 45 minutes)",
+      $("plan-sessions").textContent === "13 sessions · about 10 hours", $("plan-sessions").textContent);
+    check("Summary: time zone line, 'plan starts on' note, both buttons and the calendar help",
+      /^All times are /.test($("plan-zone").textContent) && !$("plan-note").hidden &&
+      /^Your plan starts on/.test($("plan-note").textContent) &&
+      document.querySelector(".summary #download-button") && document.querySelector(".summary #change-button") &&
+      document.querySelector(".summary #calendar-help"));
+
+    const chips = [...document.querySelectorAll("#day-strip .day-chip")];
+    const selected = () => chips.findIndex((c) => c.getAttribute("aria-selected") === "true");
+    check("Strip: one chip per day (15), each a tab with weekday, date and label",
+      chips.length === 15 && chips.every((c) => c.getAttribute("role") === "tab" &&
+        c.querySelector(".chip-weekday") && c.querySelector(".chip-date") && c.querySelector(".chip-label")),
+      `${chips.length} chips`);
+    check("Strip: labels are Prep, Day before and Interview",
+      chips.slice(0, 13).every((c) => c.querySelector(".chip-label").textContent === "Prep") &&
+      chips[13].querySelector(".chip-label").textContent === "Day before" &&
+      chips[14].querySelector(".chip-label").textContent === "★ Interview");
+    check("Strip: the interview chip has a star and stands out",
+      chips[14].classList.contains("is-interview") && chips[14].querySelector(".chip-star"));
+    check("Strip: the plan starts later, so the first prep day is selected",
+      selected() === 0 && $("day-panel-title").textContent.endsWith("· Day 1 of 15") &&
+      chips[0].tabIndex === 0 && chips.slice(1).every((c) => c.tabIndex === -1), $("day-panel-title").textContent);
+    check("Panel: Previous off on day 1, Next on",
+      $("day-prev").disabled && !$("day-next").disabled);
+
+    chips[0].focus();
+    const key = (k) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+    key("ArrowRight");
+    check("Keyboard: → selects and focuses the next day",
+      selected() === 1 && document.activeElement === chips[1] && $("day-panel-title").textContent.endsWith("· Day 2 of 15"),
+      $("day-panel-title").textContent);
+    key("End");
+    check("Keyboard: End jumps to interview day; Next is off",
+      selected() === 14 && document.activeElement === chips[14] && $("day-next").disabled &&
+      $("day-panel").classList.contains("day-panel--interview"), $("day-panel-title").textContent);
+    key("ArrowLeft");
+    check("Keyboard: ← goes back a day", selected() === 13 && document.activeElement === chips[13]);
+    key("Home");
+    check("Keyboard: Home goes to the first day", selected() === 0 && document.activeElement === chips[0]);
+    $("day-next").click();
+    check("Next day button moves to day 2",
+      selected() === 1 && $("day-panel-title").textContent.endsWith("· Day 2 of 15"));
+    $("day-prev").click();
+    check("Previous day button moves back to day 1", selected() === 0);
+    check("Panel shows only the selected day's tasks, each with time, title and 'how'",
+      [...document.querySelectorAll("#day-panel-items .item")].every((i) =>
+        i.querySelector(".item-time") && i.querySelector(".item-title") && i.querySelector(".item-how")) &&
+      document.querySelector("#day-panel-items .item-title").textContent === "Confirm who you're meeting");
+
+    $("view-toggle").click();
+    check("'See full plan as a list' shows all 15 days and hides the strip",
+      !$("plan-days").hidden && $("day-view").hidden && $("plan-days").querySelectorAll(".day").length === 15 &&
+      $("view-toggle").textContent === "See one day at a time");
+    checkContrast("Text contrast is at least 4.5:1 (plan screen, list view)", $("plan-screen"));
+    $("view-toggle").click();
+    check("…and back to one day at a time", $("plan-days").hidden && !$("day-view").hidden &&
+      $("view-toggle").textContent === "See full plan as a list");
+    checkContrast("Text contrast is at least 4.5:1 (plan screen, one day at a time)", $("plan-screen"));
+
+    const summaryBox = document.querySelector(".summary").getBoundingClientRect();
+    const mainBox = document.querySelector(".plan-main").getBoundingClientRect();
+    if (innerWidth >= 960) {
+      check(`Wide screen (${innerWidth}px): summary (about 320px) on the left, days on the right`,
+        Math.round(summaryBox.width) === 320 && summaryBox.right <= mainBox.left &&
+        getComputedStyle(document.querySelector(".summary")).position === "sticky");
+    } else {
+      check(`Narrow screen (${innerWidth}px): one column, summary above the days`,
+        summaryBox.bottom <= mainBox.top + 1);
+    }
+    check("Page is at most 1200px wide",
+      document.querySelector(".page").getBoundingClientRect().width <= 1200);
+    const fitsWidth = () => document.documentElement.scrollWidth <= document.documentElement.clientWidth &&
+      $("day-panel").getBoundingClientRect().right <= document.documentElement.clientWidth &&
+      $("view-toggle").getBoundingClientRect().right <= document.documentElement.clientWidth;
+    check("Nothing runs off the right edge; the page doesn't scroll sideways (only the day strip does)",
+      fitsWidth() && $("day-strip").scrollWidth > $("day-strip").clientWidth,
+      `page ${document.documentElement.scrollWidth}px in ${document.documentElement.clientWidth}px`);
+    check("Task text keeps a reading width of about 70 characters",
+      getComputedStyle(document.querySelector("#day-panel-items")).maxWidth !== "none");
+
     // 6. A normal plan: 5 days away, 2 hours a day, no stage.
     backToForm();
     set("interviewDate", addDays(today, 5));
@@ -228,8 +360,14 @@
     // 4 prep days × up to 3 tasks: all 8 tasks, 2 extra-practice tasks, Confirm,
     // the day before, the checklist and the interview = 14. (Counted over the
     // whole plan, because in the evening some of today's tasks move to tomorrow.)
-    const allItems = document.querySelectorAll(".item").length;
+    const allItems = document.querySelectorAll("#plan-days .item").length;
     check("5-day plan is shown", !$("plan-screen").hidden, $("plan-heading").textContent);
+    const todayChip = document.querySelector("#day-strip .day-chip.is-today");
+    check("Today's chip is selected (or the first day, if nothing is left today)",
+      todayChip ? todayChip.getAttribute("aria-selected") === "true"
+        : document.querySelector("#day-strip .day-chip").getAttribute("aria-selected") === "true",
+      todayChip ? todayChip.textContent : "no chip for today");
+    check("No stage: the summary says 'Stage not chosen'", $("plan-stage").textContent === "Stage not chosen");
     check("2 hours a day: all 8 tasks, 2 extra practice, Confirm, day before, checklist, interview",
       allItems === 14, `${allItems} items`);
     check("Add to calendar is the main button", $("download-button").classList.contains("primary"));

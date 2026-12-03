@@ -74,7 +74,7 @@ Another app can copy the `engine/` folder and use it without this page. Load the
 | Page | What it checks |
 | --- | --- |
 | `plan-check.html` | The plan rules, in 53 cases. Each case has automatic ✓/✗ checks: tasks on each day, same-day options, errors, wording, times, daily length, calendar times and the `.ics` file. Pick a time zone at the top, or open `plan-check.html?tz=Asia/Karachi`. It uses a fixed "now" (10:00 am on 16 Nov 2026), so results never change. |
-| `form-check.html` | The form and plan screen: the stage question and its options, the same-day question, greyed-out options and their reasons, errors, button styles, and that "Add to calendar" saves the right file. It opens `index.html?check`, which fills in the real form and lists the results at the top. It uses the real clock. |
+| `form-check.html` | The form and plan screen: the stage question and its options, the same-day question, greyed-out options and their reasons, errors, the loading overlay, the plan screen (summary, day strip and keyboard, selected day, list view, layout at the current window width, nothing running off the edge), text contrast, button styles, and that "Add to calendar" saves the right file. It opens `index.html?check`, which fills in the real form and lists the results at the top. It uses the real clock. |
 
 ## Known limits
 

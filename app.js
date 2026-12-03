@@ -260,8 +260,48 @@ function el(tag, className, text) {
   return node;
 }
 
+// The plan screen has a summary card (left on wide screens) and the days
+// (right): one day at a time with a strip of day chips, or the whole plan
+// as a list.
+
+let shownPlan = { days: [], today: "" };   // what the day strip and panel are showing
+let selectedDay = 0;
+
+// Prep sessions and total prep time, counted from the finished plan. A
+// session is a day with prep tasks (the day before, with only logistics,
+// and interview day don't count). Prep time adds up the prep tasks only.
+function prepTotals(plan) {
+  const isPrep = (item) => (item.kind === "prep" && item.id !== "dayBefore") || item.kind === "step";
+  const sessions = plan.days.filter((day) => day.kind !== "interview" || plan.sameDay)
+    .filter((day) => day.items.some(isPrep)).length;
+  const minutes = plan.days.flatMap((day) => day.items).filter(isPrep)
+    .reduce((sum, item) => sum + item.minutes, 0);
+  return { sessions, minutes };
+}
+
+// 45 → "45 minutes", 585 → "about 10 hours", 150 → "about 2½ hours"
+// (to the nearest half hour once it's an hour or more).
+function prepTimeText(minutes) {
+  if (minutes < 60) return `${minutes} minutes`;
+  const halves = Math.round(minutes / 30);
+  const hours = Math.floor(halves / 2);
+  const half = halves % 2 ? "½" : "";
+  return `about ${hours}${half} hour${hours === 1 && !half ? "" : "s"}`;
+}
+
 function renderPlan(plan, today) {
-  byId("plan-heading").textContent = plan.heading;
+  // Summary card
+  byId("plan-heading").textContent = `${plan.company} · ${plan.role}`;
+
+  const stage = byId("plan-stage");
+  stage.textContent = plan.interviewStage ? TASK_TEXT.interviewStages[plan.interviewStage] : "Stage not chosen";
+  stage.className = "stage-badge" + (plan.interviewStage ? "" : " stage-badge--none");
+
+  byId("plan-countdown").textContent = plan.daysLeft === 0 ? "Interview today" : `${daysText(plan.daysLeft)} to go`;
+  const { sessions, minutes } = prepTotals(plan);
+  byId("plan-sessions").textContent = sessions === 0
+    ? "No prep time before your interview"
+    : `${sessions} session${sessions === 1 ? "" : "s"} · ${prepTimeText(minutes)}`;
 
   const offset = zoneOffset(plan.timeZone);
   byId("plan-zone").textContent =
@@ -275,40 +315,150 @@ function renderPlan(plan, today) {
   // button steps back to a secondary style (SPEC 2.7).
   byId("download-button").className = "button " + (plan.sameDay ? "secondary" : "primary");
 
-  const list = byId("plan-days");
-  list.replaceChildren(...plan.days.map((day) => renderDay(day, today)));
+  // The days: the strip and the selected day, plus the full list (hidden
+  // until "See full plan as a list").
+  shownPlan = { days: plan.days, today };
+  renderStrip();
+  const todayIndex = plan.days.findIndex((day) => day.date === today);
+  selectDay(todayIndex === -1 ? 0 : todayIndex);   // today, or the first day if the plan starts later
+  byId("plan-days").replaceChildren(...plan.days.map((day) => renderDay(day, today)));
+  showListView(false);
 }
 
-// One card: the date, a label or two, then each event with its time, title and "how".
-function renderDay(day, today) {
-  const card = el("li", "day" + (day.kind === "interview" ? " day--interview" : ""));
-
-  const head = el("div", "day-head");
-  head.append(el("h2", "day-date", formatDay(day.date)));
-  const tags = el("div", "tags");
-  if (day.date === today) tags.append(el("span", "tag tag--today", "Today"));
-  tags.append(el("span", "tag", DAY_LABELS[day.kind]));
-  head.append(tags);
-  card.append(head);
-
-  const items = el("ul", "items");
-  for (const item of day.items) {
+// The tasks of one day: time, title and "how" for each.
+function renderItems(day) {
+  return day.items.map((item) => {
     // Same day: "You're done preparing at … Take a break until …" is one short line.
     if (item.kind === "break") {
       const row = el("li", "item item--break");
       row.append(el("p", "item-break", item.title));
-      items.append(row);
-      continue;
+      return row;
     }
-
     const row = el("li", "item");
     row.append(el("p", "item-time", timeSlot(item)));
     row.append(el("p", "item-title", item.title));
     row.append(el("p", "item-how", item.how));
-    items.append(row);
-  }
-  card.append(items);
+    return row;
+  });
+}
+
+// "Today" and "Prep" / "Day before" / "Interview day" tags.
+function dayTags(day, today) {
+  const tags = [];
+  if (day.date === today) tags.push(el("span", "tag tag--today", "Today"));
+  tags.push(el("span", "tag", DAY_LABELS[day.kind]));
+  return tags;
+}
+
+// One card in the full list: the date, its tags, then its tasks.
+function renderDay(day, today) {
+  const card = el("li", "day" + (day.kind === "interview" ? " day--interview" : ""));
+  const head = el("div", "day-head");
+  head.append(el("h3", "day-date", formatDay(day.date)));
+  const tags = el("div", "tags");
+  tags.append(...dayTags(day, today));
+  head.append(tags);
+  const items = el("ul", "items");
+  items.append(...renderItems(day));
+  card.append(head, items);
   return card;
+}
+
+// ── Day strip and selected day ──
+// The strip follows the standard "tabs" pattern: each chip is a tab, the
+// selected day is the tab panel. Left/Right arrows move between chips,
+// Home/End jump to the first/last; only the selected chip is in the Tab order.
+
+const CHIP_LABELS = { prep: "Prep", dayBefore: "Day before", interview: "Interview" };
+
+function renderStrip() {
+  const { days, today } = shownPlan;
+  byId("day-strip").replaceChildren(...days.map((day, i) => {
+    const chip = el("button", "day-chip");
+    chip.type = "button";
+    chip.id = `day-chip-${i}`;
+    chip.setAttribute("role", "tab");
+    chip.setAttribute("aria-controls", "day-panel");
+    if (day.kind === "interview") chip.classList.add("is-interview");
+    if (day.date === today) chip.classList.add("is-today");
+
+    const weekday = formatDate(day.date, { weekday: "short" });
+    chip.append(el("span", "chip-weekday", day.date === today ? `${weekday} · Today` : weekday));
+    chip.append(el("span", "chip-date", formatDate(day.date, { day: "numeric", month: "short" })));
+    const label = el("span", "chip-label");
+    if (day.kind === "interview") {
+      const star = el("span", "chip-star", "★ ");
+      star.setAttribute("aria-hidden", "true");
+      label.append(star);
+    }
+    label.append(CHIP_LABELS[day.kind]);
+    chip.append(label);
+
+    chip.addEventListener("click", () => selectDay(i));
+    chip.addEventListener("keydown", onChipKey);
+    return chip;
+  }));
+  updateStripArrows();
+}
+
+function onChipKey(event) {
+  const last = shownPlan.days.length - 1;
+  const moves = { ArrowRight: selectedDay + 1, ArrowLeft: selectedDay - 1, Home: 0, End: last };
+  if (!(event.key in moves)) return;
+  event.preventDefault();
+  selectDay(Math.min(last, Math.max(0, moves[event.key])), { focusChip: true });
+}
+
+// Shows day `index` in the panel and marks its chip as selected.
+function selectDay(index, { focusChip = false } = {}) {
+  const { days, today } = shownPlan;
+  const day = days[index];
+  selectedDay = index;
+
+  byId("day-strip").querySelectorAll(".day-chip").forEach((chip, i) => {
+    chip.setAttribute("aria-selected", String(i === index));
+    chip.tabIndex = i === index ? 0 : -1;        // only the selected chip is in the Tab order
+  });
+  const chip = byId(`day-chip-${index}`);
+  chip.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (focusChip) chip.focus();
+
+  const panel = byId("day-panel");
+  panel.setAttribute("aria-labelledby", chip.id);
+  panel.classList.toggle("day-panel--interview", day.kind === "interview");
+  byId("day-panel-title").textContent = `${formatDay(day.date)} · Day ${index + 1} of ${days.length}`;
+  byId("day-panel-tags").replaceChildren(...dayTags(day, today));
+  byId("day-panel-items").replaceChildren(...renderItems(day));
+
+  byId("day-prev").disabled = index === 0;
+  byId("day-next").disabled = index === days.length - 1;
+}
+
+// Previous / Next day. If the button just used becomes disabled (first or
+// last day), keyboard focus moves to the other one instead of being lost.
+function stepDay(change) {
+  selectDay(selectedDay + change);
+  const used = byId(change > 0 ? "day-next" : "day-prev");
+  if (used.disabled && document.activeElement === used) byId(change > 0 ? "day-prev" : "day-next").focus();
+}
+
+// The laptop arrows scroll the strip by most of its width; each greys out
+// at its end.
+function scrollStrip(direction) {
+  const strip = byId("day-strip");
+  strip.scrollBy({ left: direction * strip.clientWidth * 0.8, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+}
+function updateStripArrows() {
+  const strip = byId("day-strip");
+  byId("strip-back").disabled = strip.scrollLeft <= 0;
+  byId("strip-forward").disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
+}
+
+// "See full plan as a list" ⇄ "See one day at a time"
+function showListView(list) {
+  byId("day-view").hidden = list;
+  byId("plan-days").hidden = !list;
+  byId("view-toggle").textContent = list ? "See one day at a time" : "See full plan as a list";
 }
 
 
@@ -319,6 +469,13 @@ function renderDay(day, today) {
 function showScreen(name) {
   byId("form-screen").hidden = name !== "form";
   byId("plan-screen").hidden = name !== "plan";
+  if (name === "plan") {
+    // Now that the strip is visible it has a width: show the selected chip
+    // and set the arrows.
+    const chip = byId(`day-chip-${selectedDay}`);
+    if (chip) chip.scrollIntoView({ block: "nearest", inline: "nearest" });
+    updateStripArrows();
+  }
   window.scrollTo(0, 0);
   byId(name === "plan" ? "plan-heading" : "form-title").focus();
 }
@@ -390,10 +547,9 @@ function loadingSteps(plan) {
     return steps;
   }
 
-  // A prep session = a day with prep tasks on it (not counting the day
-  // before, unless tasks were moved onto it, or interview day).
-  const sessions = plan.days.filter((day) =>
-    day.kind !== "interview" && day.items.some((item) => item.id !== "dayBefore")).length;
+  // A prep session = a day with prep tasks on it; the same count as the
+  // summary card (prepTotals).
+  const { sessions } = prepTotals(plan);
   steps.push(fillIn(t.countingDays, { days: daysText(plan.daysLeft) }));
   steps.push(fillIn(t.fitting, { daily: minutesText(plan.dailyMinutes) }));
   const stage = stageStep(plan);
@@ -590,6 +746,15 @@ byId("download-button").addEventListener("click", () => {
 
 // "Change details": back to the form. The values are still filled in.
 byId("change-button").addEventListener("click", () => showScreen("form"));
+
+// The days: Previous / Next, the strip's arrows, and the list view toggle.
+byId("day-prev").addEventListener("click", () => stepDay(-1));
+byId("day-next").addEventListener("click", () => stepDay(1));
+byId("strip-back").addEventListener("click", () => scrollStrip(-1));
+byId("strip-forward").addEventListener("click", () => scrollStrip(1));
+byId("day-strip").addEventListener("scroll", updateStripArrows);
+window.addEventListener("resize", updateStripArrows);
+byId("view-toggle").addEventListener("click", () => showListView(byId("plan-days").hidden));
 
 
 // ─── 7. Self-test ──────────────────────────────────────────────────────────

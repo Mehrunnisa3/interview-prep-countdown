@@ -204,11 +204,16 @@ The optional question "Which stage is this interview?" shapes the plan. The tabl
    - The button is disabled while the steps run, so it can't be clicked twice.
    - With "reduce motion" turned on, all steps show at once, already ticked, with a full progress bar, for about 1.5 seconds, with no animation.
    - Screen readers hear each step as it finishes.
-3. **Plan:**
-   - A heading such as "Fieldstone · Senior PM · 6 days to go", a line naming the time zone ("All times are Vancouver time (GMT-7)."), and the note when the plan starts later.
-   - Buttons: Add to calendar (.ics) and Change details, with this help text: "Apple Calendar and Outlook: open the file to add it. Google Calendar: on a computer, go to Settings → Import & export → Import."
-   - One card per day, in date order, ending on interview day. Each card shows the date, then each task with its time slot, title and a 1–2 line "how".
-   - **New:** same-day mode shows one card for today listing each step with its start time and minutes, then the checklist and the interview.
+3. **Plan** (New layout):
+   - **Layout:** page at most about 1200px wide, centred. On wide screens (960px and up), two columns: the summary card on the left (320px, stays in view while scrolling) and the days on the right. On phones, one column: summary, then the days. Task text keeps a reading width of about 70 characters.
+   - **Summary card:** "Company · Role"; the stage, shown as a badge ("Stage not chosen" if skipped); the countdown ("20 days to go" or "Interview today"); prep sessions and total prep time ("13 sessions · about 10 hours"); the time zone line; the "plan starts on…" note when relevant; Add to calendar (.ics) and Change details, with the calendar help text underneath.
+     - A session is a day with prep tasks (the logistics-only day before and interview day don't count). Total prep time adds up the prep tasks only, to the nearest half hour once it's an hour or more.
+   - **Day strip:** one chip per day (weekday, date, and "Prep", "Day before" or "Interview"), in a row that scrolls sideways: swipe on phones, arrow buttons on laptops. The interview chip has a star and an accent border. Today's chip is selected by default, or the first day if the plan starts later. Left/Right arrow keys move between chips, Home/End jump to the first/last (the standard tabs pattern).
+   - **Selected day:** "Sun 6 Dec · Day 1 of 15", its tags, and each task with its time, title and "how". Previous day and Next day buttons.
+   - **"See full plan as a list"** switches to every day as a list of cards, and back ("See one day at a time").
+   - Same-day plans use the same layout, with a single day.
+   - Every button and link has visible hover, keyboard-focus and pressed states; text actions are underlined like links. All text meets WCAG AA contrast (4.5:1), in light and dark mode.
+   - Help text: "Apple Calendar and Outlook: open the file to add it. Google Calendar: on a computer, go to Settings → Import & export → Import."
 
 ## 4. Calendar file
 

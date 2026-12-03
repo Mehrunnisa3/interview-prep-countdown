@@ -763,6 +763,7 @@ function buildPlan(input, now = new Date(), timeZone = browserTimeZone()) {
     interviewStage: form.interviewStage,
     storiesText,
     company: form.company,
+    role: form.role,
     interviewDate: form.interviewDate,
     planStartDate,
     daysLeft,

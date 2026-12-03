@@ -11,6 +11,9 @@
   --accent: #2b55c9;
   --accent-text: #ffffff;
   --accent-soft: #edf1fc;
+  --accent-hover: #2247ad;           /* buttons and links under the mouse */
+  --accent-pressed: #1b3a8f;         /* while being pressed */
+  --accent-soft-pressed: #dbe3fa;
   --error: #b3261e;
   --overlay: rgba(20, 20, 18, 0.45);
   --radius: 12px;
@@ -27,6 +30,9 @@
     --accent: #8fa9ff;
     --accent-text: #10172e;
     --accent-soft: #1d2540;
+    --accent-hover: #a9bdff;
+    --accent-pressed: #c2d0ff;
+    --accent-soft-pressed: #26305a;
     --error: #ff8a80;
     --overlay: rgba(0, 0, 0, 0.6);
   }
@@ -43,10 +49,11 @@ body {
 }
 
 .page {
-  max-width: 640px;
+  max-width: 1200px;                 /* wide enough for the plan's two columns */
   margin: 0 auto;
   padding: 32px 16px 48px;          /* 16px sides keeps content off the phone's edge */
 }
+#form-screen { max-width: 640px; margin: 0 auto; }   /* one column of fields reads best narrow */
 
 h1 {
   font-size: 1.6rem;
@@ -98,7 +105,9 @@ input, select {
   border-radius: 8px;
 }
 
-input:focus-visible, select:focus-visible, .button:focus-visible {
+/* Keyboard focus: a clear ring on everything you can tab to. */
+input:focus-visible, select:focus-visible,
+:is(.button, .link-button, .day-chip, .strip-arrow):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -123,6 +132,7 @@ input:focus-visible, select:focus-visible, .button:focus-visible {
   cursor: pointer;
 }
 .choice input { width: 20px; min-height: 0; height: 20px; margin: 0; accent-color: var(--accent); }
+.choice:hover:not(:has(input:disabled)) { border-color: var(--accent); }
 .choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .choice:has(input:disabled) { cursor: not-allowed; color: var(--muted); }
 .choice-reason { margin: 4px 0 0 12px; font-size: 0.85rem; color: var(--muted); }
@@ -138,14 +148,54 @@ input:focus-visible, select:focus-visible, .button:focus-visible {
   border-radius: 8px;
   border: 1px solid var(--accent);
   cursor: pointer;
+  transition: background-color 120ms, border-color 120ms, color 120ms;
 }
 .primary { background: var(--accent); color: var(--accent-text); }
-.button:disabled { opacity: 0.65; cursor: progress; }
 .secondary { background: transparent; color: var(--accent); }
 .full { width: 100%; }
 
+/* Hover and pressed states, so every button shows it's reacting. */
+.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.primary:active:not(:disabled) { background: var(--accent-pressed); border-color: var(--accent-pressed); }
+.secondary:hover:not(:disabled) { background: var(--accent-soft); }
+.secondary:active:not(:disabled) { background: var(--accent-soft-pressed); }
+.button:active:not(:disabled) { transform: translateY(1px); }
+.button:disabled { opacity: 0.55; cursor: not-allowed; }
+#make-plan-button:disabled { cursor: progress; }
+
 
 /* ── Plan screen ── */
+
+/* Phones: one column. Wide screens: the summary on the left (320px, stays in
+   view while scrolling) and the days on the right. */
+/* minmax(0, 1fr) lets a column shrink to the screen instead of growing to fit
+   its widest content (the long day strip), so the page never scrolls sideways. */
+.plan-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+@media (min-width: 960px) {
+  .plan-layout { grid-template-columns: 320px minmax(0, 1fr); gap: 32px; align-items: start; }
+  .summary { position: sticky; top: 24px; }
+}
+
+/* Summary card */
+.summary h1 { font-size: 1.35rem; margin: 0 0 14px; }
+.summary-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; }
+.summary-label, .summary-stats dt {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.stage-badge {
+  padding: 4px 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+}
+.stage-badge--none { color: var(--muted); background: var(--bg); border: 1px solid var(--line); }
+.summary-stats { display: grid; gap: 10px; margin: 0 0 16px; }
+.summary-stats dd { margin: 2px 0 0; font-size: 1.05rem; font-weight: 600; }
 
 .note {
   margin: 12px 0 0;
@@ -154,10 +204,102 @@ input:focus-visible, select:focus-visible, .button:focus-visible {
   border-radius: 8px;
 }
 
-.actions { display: grid; gap: 10px; margin: 20px 0 24px; }
+.actions { display: grid; gap: 10px; margin: 20px 0 0; }
 .action-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 .action-buttons .button { flex: 1 1 200px; }  /* side by side if there's room, else stacked */
 .help { margin: 0; font-size: 0.9rem; color: var(--muted); }
+
+/* Right column */
+.plan-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.plan-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.plan-main-title { margin: 0; font-size: 1.2rem; }
+#day-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+
+/* Day strip: one chip per day, scrolling sideways. Arrows on laptops only;
+   phones swipe. */
+.strip-wrap { display: flex; align-items: center; gap: 8px; }
+.day-strip {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  padding: 4px 4px 10px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+.strip-arrow {
+  display: none;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  cursor: pointer;
+}
+@media (min-width: 720px) and (hover: hover) {
+  .strip-arrow { display: grid; place-items: center; }
+}
+.strip-arrow:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
+.strip-arrow:active:not(:disabled) { background: var(--accent-soft-pressed); }
+.strip-arrow:disabled { opacity: 0.35; cursor: default; }
+
+.day-chip {
+  flex: none;
+  display: grid;
+  gap: 1px;
+  justify-items: start;
+  min-width: 88px;
+  padding: 8px 12px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  scroll-snap-align: start;
+  cursor: pointer;
+  transition: border-color 120ms, background-color 120ms;
+}
+.chip-weekday { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.chip-date { font-weight: 600; }
+.chip-label { font-size: 0.8rem; color: var(--muted); }
+.day-chip:hover { border-color: var(--accent); }
+.day-chip:active { background: var(--accent-soft-pressed); }
+.day-chip[aria-selected="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.day-chip.is-today .chip-weekday { color: var(--accent); }
+/* Interview day stands out: accent border, a star, and a stronger label. */
+.day-chip.is-interview { border-color: var(--accent); }
+.day-chip.is-interview .chip-label { color: var(--accent); font-weight: 700; }
+
+/* Selected day */
+.day-panel--interview { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+.day-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 14px;
+}
+.day-panel-title { margin: 0; font-size: 1.15rem; }
+.day-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 20px; }
+.day-nav .button { flex: 1 1 150px; }
 
 .days { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 
@@ -190,7 +332,8 @@ input:focus-visible, select:focus-visible, .button:focus-visible {
 }
 .tag--today { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
 
-.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+/* Task lists keep to a comfortable reading width (about 70 characters). */
+.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; max-width: 68ch; }
 .item + .item { border-top: 1px solid var(--line); padding-top: 12px; }
 .item-time {
   margin: 0 0 2px;
@@ -322,10 +465,14 @@ input:focus-visible, select:focus-visible, .button:focus-visible {
   background: none;
   border: 0;
   text-decoration: underline;
+  text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.link-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Text actions look and behave like links: underlined, darker and thicker on
+   hover, darker still while pressed. */
+.link-button:hover { color: var(--accent-hover); text-decoration-thickness: 2px; }
+.link-button:active { color: var(--accent-pressed); }
 
 #zone-picker { margin-top: 8px; }
 
