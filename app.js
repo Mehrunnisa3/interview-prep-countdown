@@ -423,6 +423,7 @@ function selectDay(index, { focusChip = false } = {}) {
   });
   const chip = byId(`day-chip-${index}`);
   chip.scrollIntoView({ block: "nearest", inline: "nearest" });
+  updateStripArrows();                           // straight away, not only on the next scroll event
   if (focusChip) chip.focus();
 
   const panel = byId("day-panel");
@@ -452,8 +453,13 @@ function scrollStrip(direction) {
 }
 function updateStripArrows() {
   const strip = byId("day-strip");
-  byId("strip-back").disabled = strip.scrollLeft <= 0;
-  byId("strip-forward").disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
+  // A little slack for the strip's own padding: a chip that's fully in view
+  // at the very end counts as "the end" (so no fade covers it).
+  const slack = 16;
+  byId("strip-back").disabled = strip.scrollLeft <= slack;
+  const atEnd = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - slack;
+  byId("strip-forward").disabled = atEnd;
+  byId("strip-viewport").classList.toggle("at-end", atEnd);   // no fade once the last chip shows
 }
 
 // "See full plan as a list" ⇄ "See one day at a time"

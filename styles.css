@@ -1,42 +1,65 @@
 /* styles.css — how the page looks.
-   Colours are defined once as "tokens" (variables) and swapped for dark mode. */
+   Colours are defined once as "tokens" (variables) and swapped for dark mode.
+   Every text colour is chosen to reach at least 4.5:1 contrast on the
+   background it sits on, in both modes (form-check.js measures it). */
 
 :root {
   color-scheme: light;               /* tells the browser to draw date pickers etc. in light mode */
-  --bg: #f6f6f3;
-  --surface: #ffffff;
-  --text: #1c1c1a;
-  --muted: #63635e;
-  --line: #e0e0d9;
-  --accent: #2b55c9;
-  --accent-text: #ffffff;
-  --accent-soft: #edf1fc;
-  --accent-hover: #2247ad;           /* buttons and links under the mouse */
-  --accent-pressed: #1b3a8f;         /* while being pressed */
-  --accent-soft-pressed: #dbe3fa;
-  --success: #1d6b38;
-  --error: #b3261e;
-  --overlay: rgba(20, 20, 18, 0.45);
-  --radius: 12px;
+
+  /* Palette */
+  --navy: #0B2545;                   /* headings, primary button, selected chip border */
+  --navy-hover: #13315C;
+  --navy-pressed: #08192F;
+  --blue: #1E3A8A;                   /* links, times, accents */
+  --blue-hover: #172F70;
+  --blue-pressed: #10224F;
+  --blue-soft: #EEF2FA;              /* selected chip, notes box, stage badge */
+  --blue-soft-pressed: #DEE6F4;
+  --page: #F7F9FC;
+  --card: #FFFFFF;
+  --border: #D9E0EC;
+  --text: #14213D;
+  --muted: #55607A;
+  --on-navy: #FFFFFF;                /* text on a navy background */
+  --on-navy-muted: #C9D3E6;
+  --focus-ring: #5B7BC9;             /* soft blue, still clearly visible (3:1 or more) */
+  --success: #1D6B38;
+  --error: #B3261E;
+  --overlay: rgba(11, 37, 69, 0.45);
+  --shadow: 0 1px 2px rgba(11, 37, 69, 0.06), 0 8px 24px rgba(11, 37, 69, 0.06);
+
+  /* Shapes and type */
+  --radius: 16px;
+  --radius-small: 10px;
+  --font-heading: "Playfair Display", Georgia, serif;
+  --font-body: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
+/* Dark mode: navy-black page, deep navy cards. The "navy" items (headings,
+   main button, selected chip) turn light so they stand out on the dark page. */
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #141413;
-    --surface: #1f1f1d;
-    --text: #ecece7;
-    --muted: #a3a39c;
-    --line: #34342f;
-    --accent: #8fa9ff;
-    --accent-text: #10172e;
-    --accent-soft: #1d2540;
-    --accent-hover: #a9bdff;
-    --accent-pressed: #c2d0ff;
-    --accent-soft-pressed: #26305a;
-    --success: #7ad69a;
-    --error: #ff8a80;
+    --navy: #DCE6FA;
+    --navy-hover: #C2D3F7;
+    --navy-pressed: #AFC4F2;
+    --blue: #9DB7F5;
+    --blue-hover: #B8CBF8;
+    --blue-pressed: #CFDCFA;
+    --blue-soft: #1A2B4D;
+    --blue-soft-pressed: #22365E;
+    --page: #0A1528;
+    --card: #111E36;
+    --border: #2A3B5E;
+    --text: #E8EDF7;
+    --muted: #A9B6CE;
+    --on-navy: #0A1528;
+    --on-navy-muted: #33415F;
+    --focus-ring: #9DB7F5;
+    --success: #7AD69A;
+    --error: #FF8A80;
     --overlay: rgba(0, 0, 0, 0.6);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.3);
   }
 }
 
@@ -45,9 +68,10 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--page);
   color: var(--text);
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 16px/1.55 var(--font-body);
+  letter-spacing: 0.005em;           /* body text: barely any extra spacing, to stay readable */
 }
 
 .page {
@@ -57,9 +81,16 @@ body {
 }
 #form-screen { max-width: 640px; margin: 0 auto; }   /* one column of fields reads best narrow */
 
+/* Headings: Playfair Display, navy. */
+h1, .plan-main-title, .day-panel-title, .day-date, .overlay-title {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  color: var(--navy);
+  letter-spacing: 0;
+}
 h1 {
-  font-size: 1.6rem;
-  line-height: 1.25;
+  font-size: 1.9rem;
+  line-height: 1.2;
   margin: 0 0 8px;
   overflow-wrap: anywhere;           /* very long company names wrap instead of overflowing */
 }
@@ -68,19 +99,20 @@ h1:focus { outline: none; }          /* focused by code only, for screen readers
 .lede { color: var(--muted); margin: 0 0 24px; }
 
 .card {
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 20px;
+  box-shadow: var(--shadow);
+  padding: 24px;
 }
 
 
 /* ── Form ── */
 
-form { display: grid; gap: 18px; }
+form { display: grid; gap: 20px; }
 
 /* Two fields side by side on wider screens, stacked on phones. */
-.row { display: grid; gap: 18px; grid-template-columns: 1fr; }
+.row { display: grid; gap: 20px; grid-template-columns: 1fr; }
 @media (min-width: 520px) {
   .row { grid-template-columns: 1fr 1fr; }
 }
@@ -90,7 +122,7 @@ form { display: grid; gap: 18px; }
 fieldset { border: 0; padding: 0; margin: 0; }
 legend { padding: 0; margin-bottom: 2px; }
 
-label, legend { font-weight: 600; font-size: 0.95rem; }
+label, legend { font-weight: 600; font-size: 0.95rem; color: var(--text); }
 .sub-label { font-weight: 500; font-size: 0.9rem; }
 .optional { font-weight: 400; font-size: 0.85rem; color: var(--muted); margin-left: 4px; }
 .hint { margin: 0 0 4px; font-size: 0.9rem; color: var(--muted); }
@@ -102,15 +134,16 @@ input, select {
   font: inherit;
   font-size: 16px;                   /* 16px stops iPhones zooming in on tap */
   color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
 }
+input:hover, select:hover { border-color: var(--muted); }
 
-/* Keyboard focus: a clear ring on everything you can tab to. */
+/* Keyboard focus: a clear soft-blue ring on everything you can tab to. */
 input:focus-visible, select:focus-visible,
-:is(.button, .link-button, .day-chip, .strip-arrow):focus-visible {
-  outline: 2px solid var(--accent);
+:is(.button, .link-button, .day-chip, .strip-arrow, .sync-status a):focus-visible {
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -128,14 +161,14 @@ input:focus-visible, select:focus-visible,
   gap: 10px;
   min-height: 46px;
   padding: 8px 12px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
   cursor: pointer;
 }
-.choice input { width: 20px; min-height: 0; height: 20px; margin: 0; accent-color: var(--accent); }
-.choice:hover:not(:has(input:disabled)) { border-color: var(--accent); }
-.choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.choice input { width: 20px; min-height: 0; height: 20px; margin: 0; accent-color: var(--navy); }
+.choice:hover:not(:has(input:disabled)) { border-color: var(--navy); }
+.choice:has(input:checked) { border-color: var(--navy); background: var(--blue-soft); }
 .choice:has(input:disabled) { cursor: not-allowed; color: var(--muted); }
 .choice-reason { margin: 4px 0 0 12px; font-size: 0.85rem; color: var(--muted); }
 
@@ -144,27 +177,46 @@ input:focus-visible, select:focus-visible,
 
 .button {
   min-height: 46px;
-  padding: 10px 18px;
+  padding: 10px 20px;
   font: inherit;
   font-weight: 600;
-  border-radius: 8px;
-  border: 1px solid var(--accent);
+  letter-spacing: 0.01em;
+  border-radius: var(--radius-small);
+  border: 1px solid var(--navy);
   cursor: pointer;
   transition: background-color 120ms, border-color 120ms, color 120ms;
 }
-.primary { background: var(--accent); color: var(--accent-text); }
-.secondary { background: transparent; color: var(--accent); }
+.primary { background: var(--navy); color: var(--on-navy); }
+.secondary { background: var(--card); color: var(--navy); }
 .full { width: 100%; }
 
 /* Hover and pressed states, so every button shows it's reacting. */
-.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
-.primary:active:not(:disabled) { background: var(--accent-pressed); border-color: var(--accent-pressed); }
-.secondary:hover:not(:disabled) { background: var(--accent-soft); }
-.secondary:active:not(:disabled) { background: var(--accent-soft-pressed); }
+.primary:hover:not(:disabled) { background: var(--navy-hover); border-color: var(--navy-hover); }
+.primary:active:not(:disabled) { background: var(--navy-pressed); border-color: var(--navy-pressed); }
+.secondary:hover:not(:disabled) { background: var(--blue-soft); }
+.secondary:active:not(:disabled) { background: var(--blue-soft-pressed); }
 .button:active:not(:disabled) { transform: translateY(1px); }
-.button:disabled { opacity: 0.55; cursor: not-allowed; }
+.button:disabled { opacity: 0.45; cursor: not-allowed; }
 #make-plan-button:disabled, #google-button:disabled { cursor: progress; }
-#google-button:disabled { opacity: 0.85; }     /* still readable: "Adding 17 events…" */
+#make-plan-button:disabled { opacity: 0.6; }
+#google-button:disabled { opacity: 0.85; }     /* still readable: "Adding your plan…" */
+
+/* Text actions look and behave like links: underlined, darker and thicker on
+   hover, darker still while pressed. */
+.link-button {
+  padding: 4px 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--blue);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.link-button:hover { color: var(--blue-hover); text-decoration-thickness: 2px; }
+.link-button:active { color: var(--blue-pressed); }
 
 
 /* ── Plan screen ── */
@@ -180,34 +232,37 @@ input:focus-visible, select:focus-visible,
 }
 
 /* Summary card */
-.summary h1 { font-size: 1.35rem; margin: 0 0 14px; }
-.summary-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; }
-.summary-label, .summary-stats dt {
-  font-size: 0.8rem;
+.summary h1 { font-size: 1.55rem; margin: 0 0 16px; }
+.summary-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 18px; }
+
+/* Small uppercase labels: STAGE, COUNTDOWN, PREP, and the chips' day names. */
+.summary-label, .summary-stats dt, .chip-weekday {
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
 }
 .stage-badge {
   padding: 4px 12px;
   font-weight: 600;
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--navy);
+  background: var(--blue-soft);
   border-radius: 999px;
 }
-.stage-badge--none { color: var(--muted); background: var(--bg); border: 1px solid var(--line); }
-.summary-stats { display: grid; gap: 10px; margin: 0 0 16px; }
-.summary-stats dd { margin: 2px 0 0; font-size: 1.05rem; font-weight: 600; }
+.stage-badge--none { color: var(--muted); background: var(--page); border: 1px solid var(--border); }
+.summary-stats { display: grid; gap: 12px; margin: 0 0 18px; }
+.summary-stats dd { margin: 2px 0 0; font-size: 1.05rem; font-weight: 600; color: var(--text); }
 
 .note {
-  margin: 12px 0 0;
-  padding: 10px 14px;
-  background: var(--accent-soft);
-  border-radius: 8px;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  color: var(--text);
+  background: var(--blue-soft);
+  border-radius: var(--radius-small);
 }
 
-.actions { display: grid; gap: 10px; margin: 20px 0 0; }
+.actions { display: grid; gap: 10px; margin: 22px 0 0; }
 .help { margin: 0; font-size: 0.9rem; color: var(--muted); }
 
 /* "Add to Google Calendar": a small spinner inside the button while it works. */
@@ -220,13 +275,13 @@ input:focus-visible, select:focus-visible,
   border-radius: 50%;
   animation: spin 800ms linear infinite;
 }
-.sync-status { margin: 0; padding: 10px 12px; font-size: 0.95rem; border-radius: 8px; background: var(--bg); }
+.sync-status { margin: 0; padding: 10px 12px; font-size: 0.95rem; border-radius: var(--radius-small); background: var(--page); }
 .sync-status.is-success { color: var(--success); }
 .sync-status.is-error { color: var(--error); }
-.sync-status a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
-.sync-status a:hover { color: var(--accent-hover); text-decoration-thickness: 2px; }
-.sync-status a:active { color: var(--accent-pressed); }
-.sync-status a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sync-status a { color: var(--blue); font-weight: 600; text-underline-offset: 3px; }
+.sync-status a:hover { color: var(--blue-hover); text-decoration-thickness: 2px; }
+.sync-status a:active { color: var(--blue-pressed); }
+
 /* Calendar options: the main one (big button) comes first; the other is a
    small "Use …? link" line under it. */
 .calendar-block { display: grid; gap: 8px; }
@@ -237,7 +292,7 @@ input:focus-visible, select:focus-visible,
 .calendar-block.is-main .calendar-line { display: flex; }
 
 /* Right column */
-.plan-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.plan-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; }
 .plan-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -245,98 +300,124 @@ input:focus-visible, select:focus-visible,
   justify-content: space-between;
   gap: 4px 16px;
 }
-.plan-main-title { margin: 0; font-size: 1.2rem; }
-#day-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.plan-main-title { margin: 0; font-size: 1.5rem; }
+#day-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 
 /* Day strip: one chip per day, scrolling sideways. Arrows on laptops only;
-   phones swipe. */
+   phones swipe. The native scrollbar is hidden; a soft fade on the right
+   edge shows there's more (it goes away at the end of the strip). */
 .strip-wrap { display: flex; align-items: center; gap: 8px; }
+.strip-viewport { position: relative; flex: 1; min-width: 0; }
+.strip-viewport::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 48px;
+  pointer-events: none;
+  background: linear-gradient(to right, transparent, var(--page));
+  transition: opacity 150ms;
+}
+.strip-viewport.at-end::after { opacity: 0; }
 .day-strip {
-  flex: 1;
-  min-width: 0;
   display: flex;
-  gap: 8px;
-  padding: 4px 4px 10px;
+  gap: 10px;
+  padding: 6px 6px 8px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
-  scrollbar-width: thin;
+  scrollbar-width: none;             /* hide the scrollbar (Firefox) */
 }
+.day-strip::-webkit-scrollbar { display: none; }   /* hide the scrollbar (Chrome, Edge, Safari) */
+
 .strip-arrow {
   display: none;
   flex: none;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   font: inherit;
   font-size: 1.4rem;
   line-height: 1;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--line);
+  color: var(--navy);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 50%;
+  box-shadow: var(--shadow);
   cursor: pointer;
 }
 @media (min-width: 720px) and (hover: hover) {
   .strip-arrow { display: grid; place-items: center; }
 }
-.strip-arrow:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
-.strip-arrow:active:not(:disabled) { background: var(--accent-soft-pressed); }
-.strip-arrow:disabled { opacity: 0.35; cursor: default; }
+.strip-arrow:hover:not(:disabled) { border-color: var(--navy); background: var(--blue-soft); }
+.strip-arrow:active:not(:disabled) { background: var(--blue-soft-pressed); }
+.strip-arrow:disabled { opacity: 0.35; cursor: default; box-shadow: none; }
 
 .day-chip {
   flex: none;
   display: grid;
-  gap: 1px;
+  gap: 2px;
   justify-items: start;
-  min-width: 88px;
-  padding: 8px 12px;
+  min-width: 92px;
+  padding: 10px 14px;
   font: inherit;
   text-align: left;
   color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
   scroll-snap-align: start;
   cursor: pointer;
-  transition: border-color 120ms, background-color 120ms;
+  transition: border-color 120ms, background-color 120ms;   /* the selection ring appears at once */
 }
-.chip-weekday { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
 .chip-date { font-weight: 600; }
 .chip-label { font-size: 0.8rem; color: var(--muted); }
-.day-chip:hover { border-color: var(--accent); }
-.day-chip:active { background: var(--accent-soft-pressed); }
+.day-chip:hover { border-color: var(--navy); }
+.day-chip:active { background: var(--blue-soft-pressed); }
+.day-chip.is-today .chip-weekday { color: var(--blue); }
+
+/* Selected chip: navy border, 2px (1px border + 1px inner ring, so nothing
+   shifts), on soft blue. */
 .day-chip[aria-selected="true"] {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--blue-soft);
+  border-color: var(--navy);
+  box-shadow: inset 0 0 0 1px var(--navy);
 }
-.day-chip.is-today .chip-weekday { color: var(--accent); }
-/* Interview day stands out: accent border, a star, and a stronger label. */
-.day-chip.is-interview { border-color: var(--accent); }
-.day-chip.is-interview .chip-label { color: var(--accent); font-weight: 700; }
+
+/* Interview day: navy chip, light text, ★. Selected: an extra outer ring. */
+.day-chip.is-interview { color: var(--on-navy); background: var(--navy); border-color: var(--navy); }
+.day-chip.is-interview .chip-weekday { color: var(--on-navy-muted); }
+.day-chip.is-interview .chip-label { color: var(--on-navy); font-weight: 700; }
+.day-chip.is-interview:hover { background: var(--navy-hover); }
+.day-chip.is-interview[aria-selected="true"] {
+  background: var(--navy);
+  box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--navy);
+}
 
 /* Selected day */
-.day-panel--interview { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+.day-panel { padding: 28px; }
+.day-panel--interview { border-color: var(--navy); box-shadow: var(--shadow), inset 4px 0 0 var(--navy); }
 .day-panel-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 6px 12px;
-  margin-bottom: 14px;
+  margin-bottom: 18px;
 }
-.day-panel-title { margin: 0; font-size: 1.15rem; }
-.day-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 20px; }
+.day-panel-title { margin: 0; font-size: 1.35rem; }
+.day-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 24px; }
 .day-nav .button { flex: 1 1 150px; }
 
-.days { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.days { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 
 .day {
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 16px;
+  box-shadow: var(--shadow);
+  padding: 22px 24px;
 }
-.day--interview { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+.day--interview { border-color: var(--navy); box-shadow: var(--shadow), inset 4px 0 0 var(--navy); }
 
 .day-head {
   display: flex;
@@ -344,34 +425,36 @@ input:focus-visible, select:focus-visible,
   align-items: baseline;
   justify-content: space-between;
   gap: 6px 12px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
-.day-date { margin: 0; font-size: 1.05rem; }
+.day-date { margin: 0; font-size: 1.2rem; }
 
 .tags { display: flex; gap: 6px; }
 .tag {
   padding: 2px 10px;
   font-size: 0.8rem;
   color: var(--muted);
-  background: var(--bg);
-  border: 1px solid var(--line);
+  background: var(--page);
+  border: 1px solid var(--border);
   border-radius: 999px;
 }
-.tag--today { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+.tag--today { color: var(--blue); background: var(--blue-soft); border-color: transparent; font-weight: 600; }
 
 /* Task lists keep to a comfortable reading width (about 70 characters). */
-.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; max-width: 68ch; }
-.item + .item { border-top: 1px solid var(--line); padding-top: 12px; }
+.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; max-width: 68ch; }
+.item + .item { border-top: 1px solid var(--border); padding-top: 14px; }
 .item-time {
   margin: 0 0 2px;
+  font-family: var(--font-body);
   font-size: 0.9rem;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--blue);
   font-variant-numeric: tabular-nums;
 }
-.item-title { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.item-title { margin: 0; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .item-how { margin: 2px 0 0; font-size: 0.95rem; color: var(--muted); }
 .item-break { margin: 0; font-size: 0.95rem; font-style: italic; color: var(--muted); }
+
 
 /* ── Loading overlay (after "Make my plan") ── */
 
@@ -389,27 +472,27 @@ input:focus-visible, select:focus-visible,
 .has-overlay { overflow: hidden; }               /* no scrolling the page behind */
 
 .overlay-card {
-  width: min(100%, 420px);
-  padding: 22px 22px 20px;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  width: min(100%, 440px);
+  padding: 28px 28px 24px;
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 16px 48px rgba(11, 37, 69, 0.22);
 }
 .overlay-card:focus { outline: none; }             /* focused by code, for screen readers */
-.overlay-title { margin: 0 0 14px; font-size: 1.2rem; line-height: 1.3; }
+.overlay-title { margin: 0 0 16px; font-size: 1.45rem; line-height: 1.25; }
 
 .progress {
   height: 6px;
-  margin-bottom: 18px;
-  background: var(--line);
+  margin-bottom: 20px;
+  background: var(--border);
   border-radius: 999px;
   overflow: hidden;
 }
 .progress-fill {
   width: 0;
   height: 100%;
-  background: var(--accent);
+  background: var(--navy);
   border-radius: inherit;
   transition: width 300ms ease-out;
 }
@@ -420,10 +503,10 @@ input:focus-visible, select:focus-visible,
   align-items: flex-start;
   gap: 12px;
   font-size: 0.95rem;
-  line-height: 1.35;
+  line-height: 1.4;
   color: var(--muted);
 }
-.loading-step.is-active { color: var(--text); font-weight: 500; }
+.loading-step.is-active { color: var(--text); font-weight: 600; }
 .loading-step.is-done { color: var(--text); }
 
 /* The marker: an empty circle while waiting, a small spinner while running,
@@ -434,18 +517,17 @@ input:focus-visible, select:focus-visible,
   place-items: center;
   width: 20px;
   height: 20px;
-  margin-top: 0;
-  border: 2px solid var(--line);
+  border: 2px solid var(--border);
   border-radius: 50%;
   font-size: 12px;
   font-weight: 700;
 }
 .is-active .loading-icon {
-  border-color: var(--line);
-  border-top-color: var(--accent);
+  border-color: var(--border);
+  border-top-color: var(--navy);
   animation: spin 800ms linear infinite;
 }
-.is-done .loading-icon { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.is-done .loading-icon { background: var(--navy); border-color: var(--navy); color: var(--on-navy); }
 .is-done .loading-icon::before { content: "✓"; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -454,7 +536,7 @@ input:focus-visible, select:focus-visible,
 /* "Reduce motion" turned on in the device settings: no movement at all. */
 @media (prefers-reduced-motion: reduce) {
   .overlay, .is-active .loading-icon, .button-spinner { animation: none; }
-  .progress-fill { transition: none; }
+  .progress-fill, .strip-viewport::after { transition: none; }
 }
 
 /* Read by screen readers, not shown on screen. */
@@ -483,23 +565,6 @@ input:focus-visible, select:focus-visible,
   color: var(--muted);
 }
 .zone-summary strong { color: var(--text); font-weight: 600; }
-
-.link-button {
-  padding: 4px 0;
-  font: inherit;
-  font-weight: 600;
-  color: var(--accent);
-  background: none;
-  border: 0;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-/* Text actions look and behave like links: underlined, darker and thicker on
-   hover, darker still while pressed. */
-.link-button:hover { color: var(--accent-hover); text-decoration-thickness: 2px; }
-.link-button:active { color: var(--accent-pressed); }
 
 #zone-picker { margin-top: 8px; }
 

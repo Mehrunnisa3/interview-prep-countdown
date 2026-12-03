@@ -213,7 +213,7 @@ The optional question "Which stage is this interview?" shapes the plan. The tabl
    - **"See full plan as a list"** switches to every day as a list of cards, and back ("See one day at a time").
    - Same-day plans use the same layout, with a single day.
    - Every button and link has visible hover, keyboard-focus and pressed states; text actions are underlined like links. All text meets WCAG AA contrast (4.5:1), in light and dark mode.
-   - Help text: "Apple Calendar and Outlook: open the file to add it. Google Calendar: on a computer, go to Settings → Import & export → Import."
+   - **Visual style (New):** elegant navy and white. Headings (form title, company · role, "Your plan", day titles, the loading card) in Playfair Display; everything else in DM Sans; small uppercase labels spaced 0.08em. Navy for headings, the main button and the selected chip's border; a darker blue for links and times; soft blue for the selected chip, notes and the stage badge. Cards have 16px corners and a soft shadow. The day strip hides its scrollbar and fades on the right edge while there's more to scroll. The interview chip is navy with light text and ★. Dark mode: navy-black page, deep navy cards, light text and links. All text meets 4.5:1 contrast in both modes.
 
 ## 4. Calendar
 

@@ -269,11 +269,58 @@
       `${$("plan-heading").textContent} / ${$("plan-stage").textContent} / ${$("plan-countdown").textContent}`);
     check("Summary: 13 sessions · about 10 hours (13 × 45 minutes)",
       $("plan-sessions").textContent === "13 sessions · about 10 hours", $("plan-sessions").textContent);
-    check("Summary: time zone line, 'plan starts on' note, both buttons and the calendar help",
+    check("Summary: time zone line, 'plan starts on' note, the calendar options and Change details",
       /^All times are /.test($("plan-zone").textContent) && !$("plan-note").hidden &&
       /^Your plan starts on/.test($("plan-note").textContent) &&
-      document.querySelector(".summary #download-button") && document.querySelector(".summary #change-button") &&
-      document.querySelector(".summary #calendar-help"));
+      document.querySelector(".summary #google-button") && document.querySelector(".summary #download-button") &&
+      document.querySelector(".summary #change-button"));
+    check("The long 'Settings → Import & export' help paragraph is gone",
+      !document.querySelector(".summary").textContent.includes("Import & export"));
+
+    // The visual style. Colours are compared with the page's own colour
+    // tokens, so these hold in light and dark mode.
+    const token = (name) => {
+      const probe = document.createElement("span");
+      probe.style.color = `var(${name})`;
+      document.body.append(probe);
+      const value = getComputedStyle(probe).color;
+      probe.remove();
+      return value;
+    };
+    const style = (node) => getComputedStyle(node);
+    check("Fonts: headings in Playfair Display, everything else in DM Sans",
+      [$("plan-heading"), $("plan-main-title"), $("day-panel-title")].every((h) => style(h).fontFamily.startsWith('"Playfair Display"')) &&
+      style(document.body).fontFamily.startsWith('"DM Sans"') && style($("plan-countdown")).fontFamily.startsWith('"DM Sans"'),
+      style($("plan-heading")).fontFamily);
+    check("Small uppercase labels are spaced 0.08em; body text at most 0.01em",
+      [...document.querySelectorAll(".summary-label, .summary-stats dt, .chip-weekday")].every((l) =>
+        style(l).textTransform === "uppercase" && Math.abs(parseFloat(style(l).letterSpacing) / parseFloat(style(l).fontSize) - 0.08) < 0.005) &&
+      parseFloat(style(document.body).letterSpacing) / parseFloat(style(document.body).fontSize) <= 0.0101);
+    check("Headings and the main button are navy; times are blue",
+      style($("plan-heading")).color === token("--navy") &&
+      style(document.querySelector(".calendar-block.is-main .button")).backgroundColor === token("--navy") &&
+      style(document.querySelector("#day-panel-items .item-time")).color === token("--blue") &&
+      style(document.querySelector("#day-panel-items .item-time")).fontWeight === "600" &&
+      style(document.querySelector("#day-panel-items .item-time")).fontVariantNumeric === "tabular-nums");
+    const card = document.querySelector(".summary");
+    check("Cards: 16px corners and a soft shadow",
+      style(card).borderRadius === "16px" && style(card).boxShadow !== "none" &&
+      style($("day-panel")).borderRadius === "16px");
+    check("Day strip: native scrollbar hidden, soft fade on the right edge",
+      $("day-strip").offsetHeight - $("day-strip").clientHeight === 0 &&
+      getComputedStyle($("strip-viewport"), "::after").backgroundImage.includes("gradient") &&
+      !$("strip-viewport").classList.contains("at-end"));
+    const selectedChip = document.querySelector('#day-strip .day-chip[aria-selected="true"]');
+    check("Selected chip: navy border (2px) on soft blue",
+      style(selectedChip).borderTopColor === token("--navy") && style(selectedChip).boxShadow.includes("inset") &&
+      style(selectedChip).backgroundColor === token("--blue-soft"));
+    const interviewChip = document.querySelector("#day-strip .day-chip.is-interview");
+    check("Interview chip: navy with light text and ★",
+      style(interviewChip).backgroundColor === token("--navy") && style(interviewChip).color === token("--on-navy") &&
+      interviewChip.querySelector(".chip-star"));
+    check("Previous day (disabled) is clearly faded; Next day is white with a navy border",
+      $("day-prev").disabled && style($("day-prev")).opacity === "0.45" &&
+      style($("day-next")).backgroundColor === token("--card") && style($("day-next")).borderTopColor === token("--navy"));
 
     const chips = [...document.querySelectorAll("#day-strip .day-chip")];
     const selected = () => chips.findIndex((c) => c.getAttribute("aria-selected") === "true");
@@ -303,6 +350,17 @@
     check("Keyboard: End jumps to interview day; Next is off",
       selected() === 14 && document.activeElement === chips[14] && $("day-next").disabled &&
       $("day-panel").classList.contains("day-panel--interview"), $("day-panel-title").textContent);
+    await wait(100);                               // let the strip finish scrolling
+    const lastChipBox = chips[14].getBoundingClientRect();
+    const stripEl = $("day-strip");
+    check("At the end of the strip: the fade is gone, the forward arrow is off, the last chip is fully in view",
+      $("strip-viewport").classList.contains("at-end") && $("strip-forward").disabled &&
+      lastChipBox.right <= $("strip-viewport").getBoundingClientRect().right,
+      `scrolled ${Math.round(stripEl.scrollLeft + stripEl.clientWidth)} of ${stripEl.scrollWidth}px`);
+    // Two shadows: a 2px gap in the page colour, then a 4px navy ring.
+    const ring = style(chips[14]).boxShadow;
+    check("Selected interview chip has an outer navy ring",
+      ring.includes(`${token("--page")} 0px 0px 0px 2px`) && ring.includes(`${token("--navy")} 0px 0px 0px 4px`), ring);
     key("ArrowLeft");
     check("Keyboard: ← goes back a day", selected() === 13 && document.activeElement === chips[13]);
     key("Home");

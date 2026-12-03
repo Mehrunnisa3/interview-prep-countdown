@@ -4,6 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Interview Prep Countdown</title>
+  <!-- Fonts: Playfair Display (headings) and DM Sans (everything else).
+       display=swap shows the fallback font straight away, then swaps. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Playfair+Display:wght@600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -150,12 +156,7 @@
           <div class="calendar-block" id="file-block">
             <p class="calendar-line">
               <span class="calendar-question">Use Apple Calendar or Outlook?</span>
-              <button type="button" id="download-button" class="link-button"
-                      aria-describedby="calendar-help">Download the calendar file</button>
-            </p>
-            <p class="help" id="calendar-help">
-              Apple Calendar and Outlook: open the file to add it.
-              Google Calendar: on a computer, go to Settings → Import &amp; export → Import.
+              <button type="button" id="download-button" class="link-button">Download the calendar file</button>
             </p>
           </div>
 
@@ -176,7 +177,9 @@
           <div class="strip-wrap">
             <!-- The arrows only scroll the strip (keyboard users use the arrow keys on the chips) -->
             <button type="button" class="strip-arrow" id="strip-back" tabindex="-1" aria-hidden="true">‹</button>
-            <div class="day-strip" id="day-strip" role="tablist" aria-label="Days in your plan"></div>
+            <div class="strip-viewport" id="strip-viewport">
+              <div class="day-strip" id="day-strip" role="tablist" aria-label="Days in your plan"></div>
+            </div>
             <button type="button" class="strip-arrow" id="strip-forward" tabindex="-1" aria-hidden="true">›</button>
           </div>
 
