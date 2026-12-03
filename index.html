@@ -13,7 +13,7 @@
   <!-- ?v= is a version number. Change it on every update (here, on every
        script below, and in plan-check.html), so browsers fetch the new files
        instead of mixing a new page with an old, saved stylesheet or script. -->
-  <link rel="stylesheet" href="styles.css?v=2026-12-05">
+  <link rel="stylesheet" href="styles.css?v=2026-12-06">
 </head>
 <body>
 <main class="page">
@@ -47,12 +47,22 @@
         </div>
         <div class="field">
           <label for="role">Role</label>
-          <!-- Free text with type-ahead suggestions (filled in by app.js from
-               engine/roles.js). Any role can still be typed. -->
-          <input type="text" id="role" required autocomplete="organization-title"
-                 list="role-suggestions" placeholder="Start typing, e.g. UX Designer"
-                 aria-describedby="role-hint role-error">
-          <datalist id="role-suggestions"></datalist>
+          <!-- Free text with type-ahead suggestions (the standard "combobox"
+               pattern; app.js fills and runs the list from engine/roles.js).
+               Any role can still be typed. -->
+          <div class="combobox">
+            <input type="text" id="role" required autocomplete="off"
+                   role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="role-listbox"
+                   placeholder="Start typing, e.g. UX Designer" aria-describedby="role-hint role-error">
+            <button type="button" class="combobox-toggle" id="role-toggle" tabindex="-1"
+                    aria-label="Show role suggestions">
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"
+                      stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <div class="combobox-list" id="role-listbox" role="listbox" aria-label="Role suggestions" hidden></div>
+          </div>
           <p class="hint" id="role-hint">Pick a suggestion or type your own.</p>
           <p class="error" id="role-error"></p>
         </div>
@@ -254,15 +264,15 @@
 
 <!-- Order matters: each file uses things defined in the ones above it. -->
 <!-- The engine (rules, wording, calendar text) — no page code. -->
-<script src="engine/tasks.js?v=2026-12-05"></script>
-<script src="engine/plan.js?v=2026-12-05"></script>
-<script src="engine/ics.js?v=2026-12-05"></script>
-<script src="engine/roles.js?v=2026-12-05"></script>
+<script src="engine/tasks.js?v=2026-12-06"></script>
+<script src="engine/plan.js?v=2026-12-06"></script>
+<script src="engine/ics.js?v=2026-12-06"></script>
+<script src="engine/roles.js?v=2026-12-06"></script>
 <!-- The page: settings, saving the file, Google Calendar sync, and the form and plan screens. -->
-<script src="config.js?v=2026-12-05"></script>
-<script src="download.js?v=2026-12-05"></script>
-<script src="google-calendar.js?v=2026-12-05"></script>
-<script src="progress.js?v=2026-12-05"></script>
-<script src="app.js?v=2026-12-05"></script>
+<script src="config.js?v=2026-12-06"></script>
+<script src="download.js?v=2026-12-06"></script>
+<script src="google-calendar.js?v=2026-12-06"></script>
+<script src="progress.js?v=2026-12-06"></script>
+<script src="app.js?v=2026-12-06"></script>
 </body>
 </html>

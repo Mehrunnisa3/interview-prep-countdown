@@ -146,6 +146,53 @@ input, select {
 input:hover, select:hover { border-color: var(--muted); }
 input::placeholder { color: var(--muted); opacity: 1; }   /* readable: 4.5:1 or better */
 
+/* Role suggestions: a list that opens right under the field, at its width,
+   about 5 rows tall; the rest scrolls inside it. */
+.combobox { position: relative; }
+.combobox input { padding-right: 44px; }
+.combobox-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 100%;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 0 var(--radius-small) var(--radius-small) 0;
+  cursor: pointer;
+}
+.combobox-toggle:hover { color: var(--navy); }
+.combobox-toggle:active { color: var(--navy-pressed); }
+.combobox-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: 232px;                 /* about 5 suggestions; scroll for more */
+  overflow-y: auto;
+  overscroll-behavior: contain;      /* scrolling the list doesn't scroll the page */
+  padding: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  box-shadow: var(--shadow);
+}
+.combobox-heading {
+  padding: 8px 10px 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.combobox-option { padding: 9px 10px; border-radius: 8px; color: var(--text); cursor: pointer; }
+.combobox-option:hover, .combobox-option.is-active { color: var(--navy); background: var(--blue-soft); }
+.combobox-option:active { background: var(--blue-soft-pressed); }
+
 /* Keyboard focus: a clear soft-blue ring on everything you can tab to. */
 input:focus-visible, select:focus-visible,
 :is(.button, .link-button, .day-chip, .strip-arrow, .sync-status a):focus-visible {

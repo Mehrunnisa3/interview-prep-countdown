@@ -808,13 +808,68 @@
 
     // 9. Role: free text with type-ahead suggestions.
     const roleInput = $("role");
-    const suggestions = [...$("role-suggestions").querySelectorAll("option")].map((o) => o.value);
+    const roleList = $("role-listbox");
     const allRoles = ROLE_SUGGESTIONS.flatMap((g) => g.roles);
-    check("Role suggests about 40 roles from engine/roles.js, in a native list linked to the field",
-      roleInput.type === "text" && roleInput.list === $("role-suggestions") && $("role-suggestions").tagName === "DATALIST" &&
-      suggestions.length === allRoles.length && suggestions.length >= 35 && suggestions.length <= 45 &&
-      suggestions.includes("UX Designer") && suggestions.includes("Customer Support Representative"),
-      `${suggestions.length} suggestions`);
+    const roleKey = (k) => roleInput.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+    const typeRole = (text) => { roleInput.value = text; roleInput.dispatchEvent(new Event("input", { bubbles: true })); };
+    const shownOptions = () => [...roleList.querySelectorAll('[role="option"]')].map((o) => o.textContent);
+
+    check("Role is a text field set up as a combobox, with its suggestion list closed",
+      roleInput.type === "text" && roleInput.getAttribute("role") === "combobox" &&
+      roleInput.getAttribute("aria-controls") === "role-listbox" && roleInput.getAttribute("aria-expanded") === "false" &&
+      roleList.getAttribute("role") === "listbox" && roleList.hidden);
+
+    // Open the full list with the ▾ button (clear the field first, unfocused,
+    // so typing doesn't open the list before the button does).
+    roleInput.blur();
+    set("role", "");
+    roleInput.focus();
+    $("role-toggle").click();
+    const inputBox = roleInput.getBoundingClientRect();
+    const listBox = roleList.getBoundingClientRect();
+    check(`The ▾ button shows all ${allRoles.length} roles, grouped by family`,
+      !roleList.hidden && roleInput.getAttribute("aria-expanded") === "true" &&
+      JSON.stringify(shownOptions()) === JSON.stringify(allRoles) &&
+      [...roleList.querySelectorAll(".combobox-heading")].map((h) => h.textContent).join(", ") ===
+        ROLE_SUGGESTIONS.map((g) => g.family).join(", "),
+      `${shownOptions().length} roles`);
+    check("The list opens right under the field, at the field's width",
+      listBox.top >= inputBox.bottom && listBox.top - inputBox.bottom <= 8 &&
+      Math.abs(listBox.left - inputBox.left) <= 1 && Math.abs(listBox.width - inputBox.width) <= 1,
+      `${Math.round(listBox.top - inputBox.bottom)}px below, ${Math.round(listBox.width)}px wide`);
+    const optionHeight = roleList.querySelector('[role="option"]').getBoundingClientRect().height;
+    const rowsShown = roleList.clientHeight / optionHeight;
+    check("It shows about 4–5 suggestions; the rest scroll inside the list",
+      rowsShown >= 4 && rowsShown <= 6 && roleList.scrollHeight > roleList.clientHeight,
+      `${rowsShown.toFixed(1)} rows visible`);
+
+    // Typing filters; arrows and Enter pick; Escape closes.
+    typeRole("des");
+    check("Typing 'des' shows only matching roles",
+      JSON.stringify(shownOptions()) === JSON.stringify(["UX Designer", "UI Designer", "Product Designer", "Graphic Designer"]),
+      shownOptions().join(", "));
+    roleKey("ArrowDown");
+    roleKey("ArrowDown");
+    check("↓ highlights suggestions in turn, announced to screen readers",
+      roleInput.getAttribute("aria-activedescendant") === "role-option-1" &&
+      $("role-option-1").getAttribute("aria-selected") === "true" && $("role-option-1").classList.contains("is-active"));
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    roleInput.dispatchEvent(enter);
+    check("Enter fills in the highlighted role (and doesn't send the form)",
+      roleInput.value === "UI Designer" && roleList.hidden && enter.defaultPrevented && $("plan-screen").hidden,
+      roleInput.value);
+    typeRole("data");
+    roleKey("Escape");
+    check("Escape closes the list and keeps what was typed",
+      roleList.hidden && roleInput.value === "data" && roleInput.getAttribute("aria-expanded") === "false");
+    typeRole("rec");
+    roleList.querySelector('[role="option"]').click();
+    check("Clicking (or tapping) a suggestion fills it in", roleInput.value === "Recruiter" && roleList.hidden, roleInput.value);
+    typeRole("zzz");
+    check("No matches: the list stays closed (keep typing your own)", roleList.hidden);
+    $("role-toggle").click();
+    checkContrast("Text contrast is at least 4.5:1 (role suggestions)", roleList);
+    $("role-toggle").click();
     check("Role placeholder and helper text, linked for screen readers",
       roleInput.placeholder === "Start typing, e.g. UX Designer" &&
       $("role-hint").textContent === "Pick a suggestion or type your own." &&

@@ -27,16 +27,7 @@ function setUpForm() {
     stageSelect.append(new Option(label, value));
   }
 
-  // Role suggestions come from engine/roles.js, in family order. The field
-  // stays free text: the browser shows matching suggestions as you type.
-  const roleList = byId("role-suggestions");
-  for (const group of ROLE_SUGGESTIONS) {
-    for (const role of group.roles) {
-      const option = document.createElement("option");
-      option.value = role;
-      roleList.append(option);
-    }
-  }
+  setUpRoleSuggestions();
 
   updateDateMin();
   showZone();
@@ -48,6 +39,119 @@ function setUpForm() {
 // (validate() still checks it, because some browsers let you type a past date.)
 function updateDateMin() {
   byId("interviewDate").min = toDateString(new Date(), selectedZone);
+}
+
+
+// ─── 1a. Role suggestions ──────────────────────────────────────────────────
+// The Role field stays free text. As you type, a list under it shows matching
+// roles from engine/roles.js, grouped by family. It follows the standard
+// accessible "combobox" pattern:
+//   ↓ / ↑     move through the suggestions (↓ also opens the list)
+//   Enter     use the highlighted suggestion
+//   Escape    close the list (Tab closes it too)
+// Screen readers hear which suggestion is highlighted (aria-activedescendant).
+
+let roleOptions = [];        // the option elements currently in the list
+let roleActive = -1;         // which one is highlighted (-1 = none)
+
+function setUpRoleSuggestions() {
+  const input = byId("role");
+  input.addEventListener("input", () => {
+    if (document.activeElement === input) openRoleList(input.value);   // only while the user types
+  });
+  input.addEventListener("keydown", onRoleKey);
+  input.addEventListener("blur", () => setTimeout(closeRoleList, 0));
+  const toggle = byId("role-toggle");
+  toggle.addEventListener("mousedown", (event) => event.preventDefault());   // keep focus in the field
+  toggle.addEventListener("click", () => {
+    if (!byId("role-listbox").hidden) { closeRoleList(); return; }
+    input.focus();
+    openRoleList("");                                // the button shows every suggestion
+  });
+}
+
+// Roles containing the typed text (any case), grouped by family.
+function roleMatches(text) {
+  const wanted = text.trim().toLowerCase();
+  return ROLE_SUGGESTIONS
+    .map((group) => ({ family: group.family, roles: group.roles.filter((r) => r.toLowerCase().includes(wanted)) }))
+    .filter((group) => group.roles.length > 0);
+}
+
+function openRoleList(text) {
+  const list = byId("role-listbox");
+  const groups = roleMatches(text);
+  roleOptions = [];
+  roleActive = -1;
+  list.replaceChildren(...groups.map((group, g) => {
+    const box = el("div", "combobox-group");
+    box.setAttribute("role", "group");
+    const heading = el("div", "combobox-heading", group.family);
+    heading.id = `role-group-${g}`;
+    box.setAttribute("aria-labelledby", heading.id);
+    box.append(heading);
+    for (const role of group.roles) {
+      const option = el("div", "combobox-option", role);
+      option.id = `role-option-${roleOptions.length}`;
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", "false");
+      option.addEventListener("mousedown", (event) => event.preventDefault());   // keep focus in the field
+      option.addEventListener("click", () => chooseRole(role));
+      roleOptions.push(option);
+      box.append(option);
+    }
+    return box;
+  }));
+  if (roleOptions.length === 0) { closeRoleList(); return; }   // nothing matches: just keep typing
+  list.hidden = false;
+  list.scrollTop = 0;
+  byId("role").setAttribute("aria-expanded", "true");
+  byId("role").removeAttribute("aria-activedescendant");
+}
+
+function closeRoleList() {
+  byId("role-listbox").hidden = true;
+  byId("role").setAttribute("aria-expanded", "false");
+  byId("role").removeAttribute("aria-activedescendant");
+  roleActive = -1;
+}
+
+function setRoleActive(index) {
+  roleOptions.forEach((option, i) => {
+    option.classList.toggle("is-active", i === index);
+    option.setAttribute("aria-selected", String(i === index));
+  });
+  roleActive = index;
+  const option = roleOptions[index];
+  byId("role").setAttribute("aria-activedescendant", option.id);
+  option.scrollIntoView({ block: "nearest" });       // keep it in view inside the list
+}
+
+function chooseRole(role) {
+  const input = byId("role");
+  input.value = role;
+  input.dispatchEvent(new Event("change", { bubbles: true }));   // clears any "Enter the role" error
+  closeRoleList();
+}
+
+function onRoleKey(event) {
+  const open = !byId("role-listbox").hidden;
+  if (event.key === "ArrowDown") {
+    event.preventDefault();
+    if (!open) openRoleList(byId("role").value);
+    if (roleOptions.length) setRoleActive(Math.min(roleActive + 1, roleOptions.length - 1));
+  } else if (event.key === "ArrowUp" && open) {
+    event.preventDefault();
+    setRoleActive(Math.max(roleActive - 1, 0));
+  } else if (event.key === "Enter" && open && roleActive >= 0) {
+    event.preventDefault();                          // pick the suggestion, don't send the form
+    chooseRole(roleOptions[roleActive].textContent);
+  } else if (event.key === "Escape" && open) {
+    event.preventDefault();
+    closeRoleList();
+  } else if (event.key === "Tab") {
+    closeRoleList();
+  }
 }
 
 
