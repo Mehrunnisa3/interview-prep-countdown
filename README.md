@@ -1,6 +1,6 @@
 # Interview Prep Countdown
 
-A single web page for job seekers with an interview booked. You enter the date, the company and the role, and get a day-by-day prep plan you can add to your calendar as an `.ics` file. Optional questions (the interview stage, and when and how long you can prepare each day) shape the plan.
+A single web page for job seekers with an interview booked. You enter the date, the company and the role, and get a day-by-day prep plan you can add to Google Calendar in one click, or to any calendar app as an `.ics` file. Optional questions (the interview stage, and when and how long you can prepare each day) shape the plan.
 
 It's a prototype: plain HTML, CSS and JavaScript, with no server, build step or installs.
 
@@ -19,14 +19,16 @@ engine/          The engine: no page code (no document or window)
   tasks.js       All task titles and "how" text, in one place for easy editing
   plan.js        The plan rules: days left, daily time budget, interview stage,
                  which tasks fit where, same-day mode, time zones
-  ics.js         Builds the calendar file as text (UTC times, unique IDs,
-                 escaping, line folding)
+  ics.js         The plan's calendar events, and the calendar file as text
+                 (UTC times, unique IDs, escaping, line folding)
 
 index.html       The form and the plan screen
 styles.css       How the page looks
 app.js           Connects the page to the engine: reads the form, shows errors,
                  draws the plan, runs the buttons
+config.js        Site settings: the Google OAuth client ID (public)
 download.js      Saves the .ics file in the browser (page code, so not in engine/)
+google-calendar.js  "Add to Google Calendar" (see below)
 
 plan-check.html  Checks the plan rules (see below)
 form-check.html  Checks the form and plan screen (with form-check.js)
@@ -69,12 +71,29 @@ Another app can copy the `engine/` folder and use it without this page. Load the
 - To change any wording, edit `engine/tasks.js`; no logic depends on it.
 - The engine files are plain scripts that share names like `buildPlan` globally. They've been tested in browsers, including in a Web Worker, which has no page at all. Using them in Node.js would need small `module.exports` additions, which haven't been made or tested yet.
 
+## Google Calendar sync
+
+"Add to Google Calendar" puts the plan straight into the user's Google Calendar. It works without a server:
+
+- **How it signs in:** Google Identity Services, token model. A Google pop-up asks the user to allow access and gives the page a short-lived access token. The page then calls the Google Calendar REST API directly from the browser. There's no client secret: the app doesn't have or need one (and `.gitignore` blocks `client_secret*.json` files).
+- **Scope:** `calendar.app.created`, the narrowest available. The app can only create its own calendars and manage events in them. It can't see or change any other calendar.
+- **What it does:** makes a calendar called "Interview prep" and adds every event of the plan (the same events, titles, notes and reminders as the `.ics` file), in the plan's time zone. Each event has a fixed ID made from the plan, so adding again updates events instead of duplicating them. After "Change details", adding again removes the old plan's events and adds the new ones. Events the user adds to that calendar themselves are left alone.
+- **Nothing stored:** the token is used once and thrown away. The only thing kept in the browser is the "Interview prep" calendar's ID, so the next sync reuses that calendar.
+- **Only on the live site:** opened from a file or a local server, the button explains that Google sync needs the live site and points to the download link.
+
+**Status: Testing mode.** The Google Cloud project is in Testing, so only accounts added as test users can connect. Anyone else sees Google's warning and can't connect; the page then suggests downloading the calendar file instead. To open it to everyone, the next step is **Google verification**, which needs:
+- a privacy policy page on the site;
+- domain verification for the site's domain;
+- a demo video showing how the app uses Google Calendar.
+
+The client ID lives in `config.js`. Client IDs are public by design, so it's safe to commit.
+
 ## Checking it works
 
 | Page | What it checks |
 | --- | --- |
 | `plan-check.html` | The plan rules, in 53 cases. Each case has automatic ✓/✗ checks: tasks on each day, same-day options, errors, wording, times, daily length, calendar times and the `.ics` file. Pick a time zone at the top, or open `plan-check.html?tz=Asia/Karachi`. It uses a fixed "now" (10:00 am on 16 Nov 2026), so results never change. |
-| `form-check.html` | The form and plan screen: the stage question and its options, the same-day question, greyed-out options and their reasons, errors, the loading overlay, the plan screen (summary, day strip and keyboard, selected day, list view, layout at the current window width, nothing running off the edge), text contrast, button styles, and that "Add to calendar" saves the right file. It opens `index.html?check`, which fills in the real form and lists the results at the top. It uses the real clock. |
+| `form-check.html` | The form and plan screen: the stage question and its options, the same-day question, greyed-out options and their reasons, errors, the loading overlay, the plan screen (summary, day strip and keyboard, selected day, list view, layout at the current window width, nothing running off the edge), text contrast, button styles, that the download link saves the right file, and "Add to Google Calendar". The Google checks swap Google for a small stand-in that behaves like the Calendar API: they check the calendar, events, IDs, time zones, reminders, updating instead of duplicating, removing the old plan, error messages, and that the token isn't stored. The real Google sign-in can only be tried on the live site. It opens `index.html?check`, which fills in the real form and lists the results at the top. It uses the real clock. |
 
 ## Known limits
 

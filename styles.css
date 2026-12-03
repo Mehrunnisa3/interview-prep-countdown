@@ -14,6 +14,7 @@
   --accent-hover: #2247ad;           /* buttons and links under the mouse */
   --accent-pressed: #1b3a8f;         /* while being pressed */
   --accent-soft-pressed: #dbe3fa;
+  --success: #1d6b38;
   --error: #b3261e;
   --overlay: rgba(20, 20, 18, 0.45);
   --radius: 12px;
@@ -33,6 +34,7 @@
     --accent-hover: #a9bdff;
     --accent-pressed: #c2d0ff;
     --accent-soft-pressed: #26305a;
+    --success: #7ad69a;
     --error: #ff8a80;
     --overlay: rgba(0, 0, 0, 0.6);
   }
@@ -161,7 +163,8 @@ input:focus-visible, select:focus-visible,
 .secondary:active:not(:disabled) { background: var(--accent-soft-pressed); }
 .button:active:not(:disabled) { transform: translateY(1px); }
 .button:disabled { opacity: 0.55; cursor: not-allowed; }
-#make-plan-button:disabled { cursor: progress; }
+#make-plan-button:disabled, #google-button:disabled { cursor: progress; }
+#google-button:disabled { opacity: 0.85; }     /* still readable: "Adding 17 events…" */
 
 
 /* ── Plan screen ── */
@@ -205,9 +208,27 @@ input:focus-visible, select:focus-visible,
 }
 
 .actions { display: grid; gap: 10px; margin: 20px 0 0; }
-.action-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
-.action-buttons .button { flex: 1 1 200px; }  /* side by side if there's room, else stacked */
 .help { margin: 0; font-size: 0.9rem; color: var(--muted); }
+
+/* "Add to Google Calendar": a small spinner inside the button while it works. */
+#google-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.button-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+.sync-status { margin: 0; padding: 10px 12px; font-size: 0.95rem; border-radius: 8px; background: var(--bg); }
+.sync-status.is-success { color: var(--success); }
+.sync-status.is-error { color: var(--error); }
+.sync-status a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
+.sync-status a:hover { color: var(--accent-hover); text-decoration-thickness: 2px; }
+.sync-status a:active { color: var(--accent-pressed); }
+.sync-status a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.download-line { margin: 6px 0 0; font-size: 0.95rem; }
+.download-line .link-button { font-size: inherit; }
 
 /* Right column */
 .plan-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
@@ -426,7 +447,7 @@ input:focus-visible, select:focus-visible,
 
 /* "Reduce motion" turned on in the device settings: no movement at all. */
 @media (prefers-reduced-motion: reduce) {
-  .overlay, .is-active .loading-icon { animation: none; }
+  .overlay, .is-active .loading-icon, .button-spinner { animation: none; }
   .progress-fill { transition: none; }
 }
 

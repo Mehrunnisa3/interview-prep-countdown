@@ -1,0 +1,2 @@
+# Never commit OAuth client secrets. This app doesn't use one.
+client_secret*.json

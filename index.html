@@ -127,15 +127,29 @@
         <p class="note" id="plan-note" hidden></p>
 
         <div class="actions">
-          <div class="action-buttons">
-            <button type="button" id="download-button" class="button primary"
-                    aria-describedby="calendar-help">Add to calendar (.ics)</button>
-            <button type="button" id="change-button" class="button secondary">Change details</button>
-          </div>
+          <!-- Google Calendar sync (google-calendar.js) -->
+          <button type="button" id="google-button" class="button primary full" aria-describedby="google-help">
+            <span class="button-spinner" id="google-spinner" aria-hidden="true" hidden></span>
+            <span id="google-button-text">Add to Google Calendar</span>
+          </button>
+          <p class="help" id="google-help">
+            Google will ask you to allow access. We only add events to a new 'Interview prep' calendar.
+          </p>
+          <!-- Progress, success and problems, read out by screen readers too -->
+          <p class="sync-status" id="google-status" role="status" aria-live="polite" hidden></p>
+
+          <!-- The .ics file, for other calendar apps -->
+          <p class="download-line">
+            Use Apple Calendar or Outlook?
+            <button type="button" id="download-button" class="link-button"
+                    aria-describedby="calendar-help">Download the calendar file</button>
+          </p>
           <p class="help" id="calendar-help">
             Apple Calendar and Outlook: open the file to add it.
             Google Calendar: on a computer, go to Settings → Import &amp; export → Import.
           </p>
+
+          <button type="button" id="change-button" class="button secondary full">Change details</button>
         </div>
       </aside>
 
@@ -198,8 +212,10 @@
 <script src="engine/tasks.js"></script>
 <script src="engine/plan.js"></script>
 <script src="engine/ics.js"></script>
-<!-- The page: saving the file, and the form and plan screens. -->
+<!-- The page: settings, saving the file, Google Calendar sync, and the form and plan screens. -->
+<script src="config.js"></script>
 <script src="download.js"></script>
+<script src="google-calendar.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

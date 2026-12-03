@@ -208,7 +208,8 @@
         items[0].querySelector(".item-time").textContent);
       check("Checklist is called 'Before your interview'",
         items.some((i) => i.querySelector(".item-title").textContent === "Before your interview"));
-      check("Add to calendar is the secondary button", $("download-button").classList.contains("secondary"));
+      check("Same day: 'Add to Google Calendar' is the main button; the file is a small link",
+        $("google-button").classList.contains("primary") && $("download-button").classList.contains("link-button"));
       check("The time zone line is shown", /^All times are /.test($("plan-zone").textContent),
         $("plan-zone").textContent);
     } else {
@@ -370,7 +371,28 @@
     check("No stage: the summary says 'Stage not chosen'", $("plan-stage").textContent === "Stage not chosen");
     check("2 hours a day: all 8 tasks, 2 extra practice, Confirm, day before, checklist, interview",
       allItems === 14, `${allItems} items`);
-    check("Add to calendar is the main button", $("download-button").classList.contains("primary"));
+    check("'Add to Google Calendar' is the main button, with its help text",
+      $("google-button").classList.contains("primary") &&
+      $("google-button-text").textContent === "Add to Google Calendar" &&
+      $("google-help").textContent.trim() ===
+        "Google will ask you to allow access. We only add events to a new 'Interview prep' calendar." &&
+      $("google-button").getAttribute("aria-describedby") === "google-help");
+    check("The .ics file is a small link: 'Use Apple Calendar or Outlook? Download the calendar file'",
+      $("download-button").classList.contains("link-button") &&
+      $("download-button").closest(".download-line").textContent.replace(/\s+/g, " ").trim() ===
+        "Use Apple Calendar or Outlook? Download the calendar file");
+    check("Google sync settings: client ID in config.js, the narrowest scope",
+      typeof GOOGLE_CLIENT_ID === "string" && GOOGLE_CLIENT_ID.endsWith(".apps.googleusercontent.com") &&
+      GOOGLE_SCOPE === "https://www.googleapis.com/auth/calendar.app.created");
+
+    // On a copy opened from disk (like this check), Google can't sign in.
+    if (isLocalPage()) {
+      $("google-button").click();
+      check("Opened from disk: the button explains Google sync only works on the live site",
+        !$("google-status").hidden && $("google-status").textContent.startsWith("Google sync only works on the live site") &&
+        $("google-status").textContent.includes("Download the calendar file") && !$("google-button").disabled,
+        $("google-status").textContent);
+    }
 
     // Press "Add to calendar" with the browser's save step swapped for a stand-in,
     // so we can see that download.js gets the plan's file name and .ics text.
@@ -392,6 +414,167 @@
     check("Add to calendar saves prep-fieldstone-[date].ics as a calendar file",
       savedName === `prep-fieldstone-${addDays(today, 5)}.ics` && savedBlob && savedBlob.type.startsWith("text/calendar"),
       savedName || "nothing was saved");
+
+    // ── "Add to Google Calendar", against a stand-in for Google ──
+    // The real Google sign-in can't run in this check. So here the page acts
+    // as if it were the live site, and Google is replaced by a small fake
+    // that behaves like the Calendar API and records every request.
+    const realFetch = window.fetch;
+    const realGoogle = window.google;
+    const realIsLocal = window.isLocalPage;
+    const realPlan = currentPlan;
+    let savedCalendarId = null;
+    try { savedCalendarId = localStorage.getItem(CALENDAR_ID_KEY); localStorage.removeItem(CALENDAR_ID_KEY); } catch {}
+    const fake = { calendars: new Map(), requests: [], failWith: null, popupClosed: false, next: 1 };
+    const reply = (status, body) => new Response(body === undefined ? null : JSON.stringify(body),
+      { status, headers: { "Content-Type": "application/json" } });
+    try {
+      window.isLocalPage = () => false;
+      window.google = { accounts: { oauth2: {
+        initTokenClient: (config) => ({
+          requestAccessToken: () => setTimeout(() => {
+            if (fake.popupClosed) config.error_callback({ type: "popup_closed" });
+            else config.callback({ access_token: "test-token-123", scope: GOOGLE_SCOPE });
+          }, 0),
+        }),
+        hasGrantedAllScopes: () => true,
+      } } };
+      window.fetch = async (url, options = {}) => {
+        const method = options.method || "GET";
+        const path = url.replace(CALENDAR_API, "");
+        const body = options.body ? JSON.parse(options.body) : null;
+        fake.requests.push({ method, path, body, auth: options.headers && options.headers.Authorization });
+        if (fake.failWith === "network") throw new TypeError("Failed to fetch");
+        if (fake.failWith) return reply(fake.failWith, { error: { code: fake.failWith } });
+        if (method === "POST" && path === "/calendars") {
+          const id = `cal${fake.next++}`;
+          fake.calendars.set(id, { ...body, id, events: new Map() });
+          return reply(200, { id });
+        }
+        const m = path.match(/^\/calendars\/([^/?]+)(\/events)?(?:\/([^?]+))?/);
+        const calendar = m && fake.calendars.get(decodeURIComponent(m[1]));
+        if (!calendar) return reply(404, { error: { code: 404 } });
+        if (!m[2]) return reply(200, { id: calendar.id });                      // GET a calendar
+        const eventId = m[3] && decodeURIComponent(m[3]);
+        if (method === "GET") return reply(200, { items: [...calendar.events.values()] });
+        if (method === "POST") {
+          if (calendar.events.has(body.id)) return reply(409, { error: { code: 409 } });
+          calendar.events.set(body.id, { ...body });
+          return reply(200, body);
+        }
+        if (method === "PUT") { calendar.events.set(eventId, { ...body }); return reply(200, body); }
+        if (method === "DELETE") {
+          if (!calendar.events.has(eventId)) return reply(404, { error: { code: 404 } });
+          calendar.events.get(eventId).status = "cancelled";
+          return reply(204);
+        }
+        return reply(400, {});
+      };
+
+      // Click the button and wait until it's usable again.
+      const runSync = async () => {
+        const before = fake.requests.length;
+        $("google-button").click();
+        const busy = { text: $("google-button-text").textContent, spinner: !$("google-spinner").hidden,
+                       disabled: $("google-button").disabled };
+        const start = Date.now();
+        while ($("google-button").disabled && Date.now() - start < 5000) await wait(10);
+        return { busy, requests: fake.requests.slice(before) };
+      };
+      const active = (id) => [...fake.calendars.get(id).events.values()].filter((e) => e.status !== "cancelled");
+      const planEvents = calendarEvents(currentPlan);
+      const n = planEvents.length;
+
+      // First sync: makes the calendar and adds every event.
+      const first = await runSync();
+      check(`While syncing: button disabled, spinner, "Adding ${n} events…"`,
+        first.busy.disabled && first.busy.spinner && first.busy.text === `Adding ${n} events…`, first.busy.text);
+      const calendarId = [...fake.calendars.keys()][0];
+      const calendar = fake.calendars.get(calendarId);
+      check("Makes one calendar called 'Interview prep' in the plan's time zone, and remembers its ID",
+        fake.calendars.size === 1 && calendar.summary === "Interview prep" && calendar.timeZone === currentPlan.timeZone &&
+        localStorage.getItem(CALENDAR_ID_KEY) === calendarId);
+      check(`Adds every event of the plan (${n}, the same as the .ics file)`,
+        active(calendarId).length === n && buildIcs(currentPlan).split("BEGIN:VEVENT").length - 1 === n);
+      const ids = active(calendarId).map((e) => e.id);
+      check("Event IDs use only a–v and 0–9, 5–1024 long, all different",
+        ids.every((id) => /^[a-v0-9]{5,1024}$/.test(id)) && new Set(ids).size === ids.length, ids[0]);
+      const matches = planEvents.every((pe) => {
+        const ge = calendar.events.get(googleEventId(pe.key));
+        return ge && ge.summary === pe.title && ge.description === pe.description &&
+          ge.start.timeZone === currentPlan.timeZone && ge.end.timeZone === currentPlan.timeZone &&
+          /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00$/.test(ge.start.dateTime) &&
+          ge.start.dateTime.endsWith(`T${hhmm(pe.startMinutes % 1440)}:00`) &&
+          ge.reminders.useDefault === false && ge.reminders.overrides[0].method === "popup" &&
+          ge.reminders.overrides[0].minutes === pe.reminderMinutes;
+      });
+      check("Each event: same title, notes, local time + time zone, and pop-up reminder as the .ics", matches);
+      check("Calls the Calendar API with the token from Google's pop-up",
+        first.requests.every((r) => r.auth === "Bearer test-token-123"));
+      check("Success: '✓ … added to your Google Calendar.' with 'Open Google Calendar' in a new tab",
+        $("google-status").textContent.startsWith(`✓ ${n} events added to your Google Calendar.`) &&
+        $("google-status").classList.contains("is-success") &&
+        $("google-status").querySelector("a").href === "https://calendar.google.com/" &&
+        $("google-status").querySelector("a").target === "_blank" && !$("google-button").disabled,
+        $("google-status").textContent);
+      const stored = [localStorage, sessionStorage].flatMap((s) => Object.keys(s).map((k) => s.getItem(k))).join(" ");
+      check("The token isn't kept: not in localStorage or sessionStorage", !stored.includes("test-token-123"));
+      checkContrast("Text contrast is at least 4.5:1 (summary, with the success message)", document.querySelector(".summary"));
+
+      // Second sync of the same plan: same calendar, updates, no duplicates.
+      const second = await runSync();
+      check("Adding the same plan again: same calendar, events updated (no new ones), no duplicates",
+        fake.calendars.size === 1 && !second.requests.some((r) => r.method === "POST") &&
+        second.requests.filter((r) => r.method === "PUT").length === n && active(calendarId).length === n);
+
+      // "Change details", a different plan, add again: the old plan is replaced.
+      calendar.events.set("myownevent1", { id: "myownevent1", status: "confirmed", summary: "My own event" });
+      currentPlan = buildPlan({ interviewDate: addDays(today, 9), company: "Fieldstone", role: "Senior PM",
+        prepMinutes: "120" }, new Date(), zone);
+      const newIds = new Set(calendarEvents(currentPlan).map((e) => googleEventId(e.key)));
+      const third = await runSync();
+      const ours = active(calendarId).filter((e) => e.id !== "myownevent1");
+      check("After changing details: old events no longer in the plan are deleted, the new plan is added",
+        third.requests.some((r) => r.method === "DELETE") && ours.length === newIds.size &&
+        ours.every((e) => newIds.has(e.id)), `${ours.length} events, plan has ${newIds.size}`);
+      check("An event the user added to that calendar themselves is left alone",
+        calendar.events.get("myownevent1").status === "confirmed");
+
+      // The user deleted the "Interview prep" calendar: a new one is made.
+      fake.calendars.delete(calendarId);
+      await runSync();
+      check("If the saved calendar was deleted, a new 'Interview prep' calendar is made",
+        fake.calendars.size === 1 && localStorage.getItem(CALENDAR_ID_KEY) !== calendarId);
+
+      // Problems: plain words, and the button is usable again.
+      const failure = async (setup, expected, label) => {
+        setup();
+        await runSync();
+        fake.popupClosed = false;
+        fake.failWith = null;
+        check(label, $("google-status").textContent === expected && $("google-status").classList.contains("is-error") &&
+          !$("google-button").disabled && $("google-button-text").textContent === "Add to Google Calendar",
+          $("google-status").textContent);
+      };
+      await failure(() => { fake.popupClosed = true; }, GOOGLE_MESSAGES.notConnected,
+        "Pop-up closed: 'Calendar not connected. You can try again or download the file.'");
+      await failure(() => { fake.failWith = 403; }, GOOGLE_MESSAGES.testing,
+        "Google says 403 (not a test user): the 'app is in testing' message");
+      await failure(() => { fake.failWith = "network"; }, GOOGLE_MESSAGES.other,
+        "Network problem: 'Something went wrong adding your plan. Try again or download the file.'");
+      await failure(() => { fake.failWith = 500; }, GOOGLE_MESSAGES.other, "Other error (500): the same plain message");
+      checkContrast("Text contrast is at least 4.5:1 (summary, with an error message)", document.querySelector(".summary"));
+    } finally {
+      window.fetch = realFetch;
+      window.google = realGoogle;
+      window.isLocalPage = realIsLocal;
+      currentPlan = realPlan;
+      try {
+        if (savedCalendarId) localStorage.setItem(CALENDAR_ID_KEY, savedCalendarId);
+        else localStorage.removeItem(CALENDAR_ID_KEY);
+      } catch {}
+      setGoogleStatus("", "");
+    }
 
     // 7. "Reduce motion" turned on: pretend the device setting is on.
     backToForm();

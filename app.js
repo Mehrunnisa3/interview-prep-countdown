@@ -311,9 +311,10 @@ function renderPlan(plan, today) {
   note.textContent = plan.note || "";
   note.hidden = !plan.note;
 
-  // Same day: the checklist on screen is the main thing, so the calendar
-  // button steps back to a secondary style (SPEC 2.7).
-  byId("download-button").className = "button " + (plan.sameDay ? "secondary" : "primary");
+  // A new plan: clear any earlier Google Calendar message, and get Google's
+  // sign-in script ready for the button (it must be loaded before the click).
+  setGoogleStatus("", "");
+  loadGoogleIdentity();
 
   // The days: the strip and the selected day, plus the full list (hidden
   // until "See full plan as a list").
@@ -478,6 +479,64 @@ function showScreen(name) {
   }
   window.scrollTo(0, 0);
   byId(name === "plan" ? "plan-heading" : "form-title").focus();
+}
+
+
+// ─── 4b. "Add to Google Calendar" ──────────────────────────────────────────
+// The sync itself is in google-calendar.js; this part runs the button and
+// the status line under it.
+
+const GOOGLE_MESSAGES = {
+  local: "Google sync only works on the live site. Use “Download the calendar file” below instead.",
+  notConnected: "Calendar not connected. You can try again or download the file.",
+  testing: "This app is in testing, so only approved accounts can connect for now. Download the calendar file instead.",
+  other: "Something went wrong adding your plan. Try again or download the file.",
+};
+let googleBusy = false;
+
+// kind: "" (hidden), "info", "success" or "error".
+function setGoogleStatus(kind, text, link) {
+  const status = byId("google-status");
+  status.hidden = !kind;
+  status.className = "sync-status" + (kind ? ` is-${kind}` : "");
+  status.replaceChildren(text);
+  if (link) {
+    const a = el("a", null, link.text);
+    a.href = link.href;
+    a.target = "_blank";
+    a.rel = "noopener";
+    status.append(" ", a);
+  }
+}
+
+function setGoogleBusy(busy, text) {
+  googleBusy = busy;
+  byId("google-button").disabled = busy;
+  byId("google-spinner").hidden = !busy;
+  byId("google-button-text").textContent = busy ? text : "Add to Google Calendar";
+}
+
+const eventsText = (n) => `${n} event${n === 1 ? "" : "s"}`;
+
+async function addToGoogleCalendar() {
+  if (!currentPlan || googleBusy) return;
+  if (isLocalPage()) {
+    setGoogleStatus("info", GOOGLE_MESSAGES.local);
+    return;
+  }
+  // Note: syncPlanToGoogle opens Google's pop-up straight away, still inside
+  // this click, so browsers allow it.
+  setGoogleStatus("", "");
+  setGoogleBusy(true, `Adding ${eventsText(calendarEvents(currentPlan).length)}…`);
+  try {
+    const added = await syncPlanToGoogle(currentPlan);
+    setGoogleStatus("success", `✓ ${eventsText(added)} added to your Google Calendar.`,
+      { text: "Open Google Calendar", href: "https://calendar.google.com" });
+  } catch (error) {
+    setGoogleStatus("error", GOOGLE_MESSAGES[error.kind] || GOOGLE_MESSAGES.other);
+  } finally {
+    setGoogleBusy(false);
+  }
 }
 
 
@@ -743,6 +802,9 @@ byId("timeZone").addEventListener("change", (event) => {
 byId("download-button").addEventListener("click", () => {
   if (currentPlan) downloadIcs(currentPlan);
 });
+
+// "Add to Google Calendar"
+byId("google-button").addEventListener("click", addToGoogleCalendar);
 
 // "Change details": back to the form. The values are still filled in.
 byId("change-button").addEventListener("click", () => showScreen("form"));

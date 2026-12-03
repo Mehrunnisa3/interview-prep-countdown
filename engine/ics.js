@@ -115,13 +115,62 @@ function makeUid() {
 }
 
 
-// ─── 5. Building the file ──────────────────────────────────────────────────
+// ─── 5. The calendar events of a plan ──────────────────────────────────────
+// The same list of events goes into the .ics file and to Google Calendar, so
+// both always match. Each event:
+//   { key, title, description, date, startMinutes, minutes, reminderMinutes }
+// key names the event within the plan ("2026-12-08|research|0": date, task,
+// and which one of that task on that day), so the same task on the same day
+// always gets the same key. Google Calendar sync uses it to update events
+// instead of adding duplicates.
+
+function calendarEvents(plan) {
+  const events = [];
+  for (const day of plan.days) {
+    // Same-day steps (SPEC 2.7) become ONE event for the whole prep block,
+    // with the steps listed in its notes, instead of one tiny event each.
+    const steps = day.items.filter((item) => item.kind === "step");
+    if (steps.length > 0) {
+      const first = steps[0];
+      const last = steps[steps.length - 1];
+      events.push({
+        key: `${first.date}|${TASK_TEXT.sameDayBlock.id}|0`,
+        title: TASK_TEXT.sameDayBlock.title,
+        description: steps.map((s) => `${formatMinutes(s.startMinutes)}  ${s.title} (${s.minutes} min)`).join("\n"),
+        date: first.date,
+        startMinutes: first.startMinutes,
+        minutes: last.startMinutes + last.minutes - first.startMinutes,
+        reminderMinutes: 0,
+      });
+    }
+
+    // Steps are already in the block above; a "break" line is for the screen only.
+    const seen = {};
+    for (const item of day.items) {
+      if (item.kind === "step" || item.kind === "break") continue;
+      seen[item.id] = (seen[item.id] ?? -1) + 1;
+      events.push({
+        key: `${item.date}|${item.id}|${seen[item.id]}`,
+        title: item.title,
+        description: item.how,
+        date: item.date,
+        startMinutes: item.startMinutes,
+        minutes: item.minutes,
+        reminderMinutes: item.reminderMinutes,
+      });
+    }
+  }
+  return events;
+}
+
+
+// ─── 6. Building the file ──────────────────────────────────────────────────
 
 // The lines for one event (before folding).
-function eventLines(item, stamp, timeZone) {
-  const start = zonedDateTime(item.date, item.startMinutes, timeZone);
-  const end = new Date(start.getTime() + item.minutes * 60 * 1000);
-  const title = escapeIcsText(item.title);
+function eventLines(event, stamp, timeZone) {
+  const start = zonedDateTime(event.date, event.startMinutes, timeZone);
+  const end = new Date(start.getTime() + event.minutes * 60 * 1000);
+  const title = escapeIcsText(event.title);
 
   return [
     "BEGIN:VEVENT",                          // start of one event
@@ -130,11 +179,11 @@ function eventLines(item, stamp, timeZone) {
     "DTSTART:" + toIcsUtc(start),            // when it starts, in UTC
     "DTEND:" + toIcsUtc(end),                // when it ends, in UTC
     "SUMMARY:" + title,                      // the title you see in the calendar
-    "DESCRIPTION:" + escapeIcsText(item.how),// the notes inside the event
+    "DESCRIPTION:" + escapeIcsText(event.description), // the notes inside the event
     "BEGIN:VALARM",                          // start of the reminder
     "ACTION:DISPLAY",                        // show a pop-up (not a sound or email)
     "DESCRIPTION:" + title,                  // what the pop-up says
-    "TRIGGER:-PT" + item.reminderMinutes + "M", // when: "-PT15M" = 15 minutes before
+    "TRIGGER:-PT" + event.reminderMinutes + "M", // when: "-PT15M" = 15 minutes before
     "END:VALARM",                            // end of the reminder
     "END:VEVENT",                            // end of the event
   ];
@@ -152,28 +201,7 @@ function buildIcs(plan, now = new Date()) {
     "METHOD:PUBLISH",                        // "here are some events", not a meeting invite
   ];
 
-  for (const day of plan.days) {
-    // Same-day steps (SPEC 2.7) become ONE event for the whole prep block,
-    // with the steps listed in its notes, instead of one tiny event each.
-    const steps = day.items.filter((item) => item.kind === "step");
-    if (steps.length > 0) {
-      const first = steps[0];
-      const last = steps[steps.length - 1];
-      lines.push(...eventLines({
-        title: TASK_TEXT.sameDayBlock.title,
-        how: steps.map((s) => `${formatMinutes(s.startMinutes)}  ${s.title} (${s.minutes} min)`).join("\n"),
-        date: first.date,
-        startMinutes: first.startMinutes,
-        minutes: last.startMinutes + last.minutes - first.startMinutes,
-        reminderMinutes: 0,
-      }, stamp, plan.timeZone));
-    }
-
-    // Steps are already in the block above; a "break" line is for the screen only.
-    for (const item of day.items) {
-      if (item.kind !== "step" && item.kind !== "break") lines.push(...eventLines(item, stamp, plan.timeZone));
-    }
-  }
+  for (const event of calendarEvents(plan)) lines.push(...eventLines(event, stamp, plan.timeZone));
 
   lines.push("END:VCALENDAR");               // end of the file
 
