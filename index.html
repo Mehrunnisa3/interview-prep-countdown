@@ -13,7 +13,7 @@
   <!-- ?v= is a version number. Change it on every update (here, on every
        script below, and in plan-check.html), so browsers fetch the new files
        instead of mixing a new page with an old, saved stylesheet or script. -->
-  <link rel="stylesheet" href="styles.css?v=2026-12-03">
+  <link rel="stylesheet" href="styles.css?v=2026-12-04">
 </head>
 <body>
 <main class="page">
@@ -128,8 +128,31 @@
           <span class="summary-label">Stage</span>
           <span class="stage-badge" id="plan-stage"></span>
         </p>
+        <!-- Countdown: a big number inside a ring that fills as sessions are done -->
+        <div class="countdown" id="countdown">
+          <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="ring-track" cx="60" cy="60" r="54"></circle>
+            <circle class="ring-fill" id="ring-fill" cx="60" cy="60" r="54"></circle>
+          </svg>
+          <p class="countdown-text" id="plan-countdown">
+            <span class="countdown-number" id="countdown-number"></span>
+            <span class="countdown-unit" id="countdown-unit"></span>
+          </p>
+        </div>
+
+        <!-- Progress: how many sessions are fully ticked off -->
+        <div class="progress-block">
+          <div class="plan-progress" id="plan-progress" role="progressbar" aria-labelledby="progress-text"
+               aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
+            <div class="plan-progress-fill" id="plan-progress-fill"></div>
+          </div>
+          <p class="progress-text" id="progress-text" tabindex="-1"></p>
+          <p class="streak" id="streak" hidden></p>
+          <!-- Short encouraging messages ("Day 1 done. Nice work."), read out politely -->
+          <p class="moment" id="progress-moment" role="status" aria-live="polite" hidden></p>
+        </div>
+
         <dl class="summary-stats">
-          <div><dt>Countdown</dt><dd id="plan-countdown"></dd></div>
           <div><dt>Prep</dt><dd id="plan-sessions"></dd></div>
         </dl>
         <p class="zone-line" id="plan-zone"></p>
@@ -164,6 +187,7 @@
           </div>
 
           <button type="button" id="change-button" class="button secondary full">Change details</button>
+          <p class="reset-line"><button type="button" class="link-button" id="reset-progress">Reset progress</button></p>
         </div>
       </aside>
 
@@ -225,13 +249,14 @@
 
 <!-- Order matters: each file uses things defined in the ones above it. -->
 <!-- The engine (rules, wording, calendar text) — no page code. -->
-<script src="engine/tasks.js?v=2026-12-03"></script>
-<script src="engine/plan.js?v=2026-12-03"></script>
-<script src="engine/ics.js?v=2026-12-03"></script>
+<script src="engine/tasks.js?v=2026-12-04"></script>
+<script src="engine/plan.js?v=2026-12-04"></script>
+<script src="engine/ics.js?v=2026-12-04"></script>
 <!-- The page: settings, saving the file, Google Calendar sync, and the form and plan screens. -->
-<script src="config.js?v=2026-12-03"></script>
-<script src="download.js?v=2026-12-03"></script>
-<script src="google-calendar.js?v=2026-12-03"></script>
-<script src="app.js?v=2026-12-03"></script>
+<script src="config.js?v=2026-12-04"></script>
+<script src="download.js?v=2026-12-04"></script>
+<script src="google-calendar.js?v=2026-12-04"></script>
+<script src="progress.js?v=2026-12-04"></script>
+<script src="app.js?v=2026-12-04"></script>
 </body>
 </html>

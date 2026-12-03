@@ -28,6 +28,7 @@ app.js           Connects the page to the engine: reads the form, shows errors,
                  draws the plan, runs the buttons
 config.js        Site settings: the Google OAuth client ID (public)
 download.js      Saves the .ics file in the browser (page code, so not in engine/)
+progress.js      Ticking off tasks: sessions done, streak, saved ticks
 google-calendar.js  "Add to Google Calendar" (see below)
 
 plan-check.html  Checks the plan rules (see below)
@@ -97,6 +98,10 @@ The client ID lives in `config.js`. Client IDs are public by design, so it's saf
 | --- | --- |
 | `plan-check.html` | The plan rules, in 53 cases. Each case has automatic ✓/✗ checks: tasks on each day, same-day options, errors, wording, times, daily length, calendar times and the `.ics` file. Pick a time zone at the top, or open `plan-check.html?tz=Asia/Karachi`. It uses a fixed "now" (10:00 am on 16 Nov 2026), so results never change. |
 | `form-check.html` | The form and plan screen: the stage question and its options, the same-day question, greyed-out options and their reasons, errors, the loading overlay, the plan screen (summary, day strip and keyboard, selected day, list view, layout at the current window width, nothing running off the edge), text contrast, button styles, that the download link saves the right file, and "Add to Google Calendar". The Google checks swap Google for a small stand-in that behaves like the Calendar API: they check the calendar, events, IDs, time zones, reminders, updating instead of duplicating, removing the old plan, error messages, and that the token isn't stored. The real Google sign-in can only be tried on the live site. It opens `index.html?check`, which fills in the real form and lists the results at the top. It uses the real clock. |
+
+## Progress and privacy
+
+Ticked tasks are saved only in the user's own browser (localStorage), keyed by company, role and interview date. Nothing is sent anywhere. "Reset progress" clears them; clearing the browser's site data does too.
 
 ## Publishing an update
 

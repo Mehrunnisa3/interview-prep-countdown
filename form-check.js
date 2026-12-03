@@ -35,6 +35,17 @@
     return !$("plan-screen").hidden;
   };
   const stepItems = () => [...document.querySelectorAll("#loading-steps .loading-step")];
+  const countText = () => $("plan-countdown").textContent.replace(/\s+/g, " ").trim();
+
+  // Saved ticks of the check's own test plans (company "Fieldstone") are
+  // cleared before and after, so the check starts fresh and leaves nothing behind.
+  const clearTestProgress = () => {
+    try {
+      Object.keys(localStorage).filter((k) => k.startsWith(PROGRESS_KEY_PREFIX) && k.includes("fieldstone|"))
+        .forEach((k) => localStorage.removeItem(k));
+    } catch {}
+  };
+  clearTestProgress();
   const stepTexts = () => stepItems().map((li) => li.textContent);
 
   // Text contrast (WCAG AA): every visible piece of text inside `root` must
@@ -187,11 +198,29 @@
       // 5 minutes or more, which depends on the exact minute this runs.
       const items = [...document.querySelectorAll("#day-panel-items .item:not(.item--break)")];
       const breakLine = document.querySelector("#day-panel-items .item-break");
-      check("Summary: 'Fieldstone · Senior PM', 'Interview today', 'Stage not chosen', 1 session",
+      check("Summary: 'Fieldstone · Senior PM', 'Interview day ★', 'Stage not chosen', 1 session",
         $("plan-heading").textContent === "Fieldstone · Senior PM" &&
-        $("plan-countdown").textContent === "Interview today" &&
+        countText() === "Interview day ★" && $("countdown-number").classList.contains("is-words") &&
         $("plan-stage").textContent === "Stage not chosen" && /^1 session · 15 minutes$/.test($("plan-sessions").textContent),
-        `${$("plan-countdown").textContent} / ${$("plan-stage").textContent} / ${$("plan-sessions").textContent}`);
+        `${countText()} / ${$("plan-stage").textContent} / ${$("plan-sessions").textContent}`);
+
+      // Ticking off the same-day steps.
+      const sameDayBoxes = [...document.querySelectorAll("#day-panel-items input[type=checkbox]")];
+      check("Each prep step has a real checkbox, labelled for screen readers, reachable with Tab",
+        sameDayBoxes.length === 4 && sameDayBoxes.every((b) => b.tabIndex === 0 && b.closest("label.task-check") &&
+          b.closest("label").querySelector(".visually-hidden").textContent.startsWith("Done: ")),
+        `${sameDayBoxes.length} checkboxes`);
+      check("Progress starts at '0 of 1 session done'; no streak shown",
+        $("progress-text").textContent === "0 of 1 session done" && $("streak").hidden, $("progress-text").textContent);
+      sameDayBoxes.forEach((box) => box.click());
+      check("All steps ticked: '1 of 1 session done', ring and bar full, ✓ on today's chip",
+        $("progress-text").textContent === "1 of 1 session done" && parseFloat($("ring-fill").style.strokeDashoffset) < 0.01 &&
+        $("plan-progress-fill").style.width === "100%" && !document.querySelector("#day-chip-0 .chip-check").hidden);
+      check("Streak: '🔥 1-day streak' once today's session is done",
+        !$("streak").hidden && $("streak").textContent === "🔥 1-day streak", $("streak").textContent);
+      check("All done: 'You're ready. Rest well before the big day.', read out politely; the ring glows",
+        $("progress-moment").textContent === "You're ready. Rest well before the big day." && !$("progress-moment").hidden &&
+        $("progress-moment").getAttribute("aria-live") === "polite" && $("countdown").classList.contains("is-celebrating"));
       check("Same day uses the same layout with a single day (1 chip, Day 1 of 1, Previous/Next off)",
         document.querySelectorAll("#day-strip .day-chip").length === 1 &&
         $("day-panel-title").textContent.endsWith("· Day 1 of 1") && $("day-prev").disabled && $("day-next").disabled,
@@ -265,8 +294,8 @@
     // The plan screen for this plan (20 days, Final round, 45 minutes a day).
     check("Summary: company · role, the stage, the countdown",
       $("plan-heading").textContent === "Fieldstone · Senior PM" && $("plan-stage").textContent === "Final round" &&
-      $("plan-countdown").textContent === "20 days to go",
-      `${$("plan-heading").textContent} / ${$("plan-stage").textContent} / ${$("plan-countdown").textContent}`);
+      countText() === "20 days to go · prep starts in 6" && $("countdown-number").textContent === "20",
+      `${$("plan-heading").textContent} / ${$("plan-stage").textContent} / ${countText()}`);
     check("Summary: 13 sessions · about 10 hours (13 × 45 minutes)",
       $("plan-sessions").textContent === "13 sessions · about 10 hours", $("plan-sessions").textContent);
     check("Summary: time zone line, 'plan starts on' note, the calendar options and Change details",
@@ -290,7 +319,8 @@
     const style = (node) => getComputedStyle(node);
     check("Fonts: headings in Playfair Display, everything else in DM Sans",
       [$("plan-heading"), $("plan-main-title"), $("day-panel-title")].every((h) => style(h).fontFamily.startsWith('"Playfair Display"')) &&
-      style(document.body).fontFamily.startsWith('"DM Sans"') && style($("plan-countdown")).fontFamily.startsWith('"DM Sans"'),
+      style(document.body).fontFamily.startsWith('"DM Sans"') && style($("countdown-unit")).fontFamily.startsWith('"DM Sans"') &&
+      style($("countdown-number")).fontFamily.startsWith('"Playfair Display"') && style($("countdown-number")).fontSize === "56px",
       style($("plan-heading")).fontFamily);
     check("Small uppercase labels are spaced 0.08em; body text at most 0.01em",
       [...document.querySelectorAll(".summary-label, .summary-stats dt, .chip-weekday")].every((l) =>
@@ -405,6 +435,99 @@
       `page ${document.documentElement.scrollWidth}px in ${document.documentElement.clientWidth}px`);
     check("Task text keeps a reading width of about 70 characters",
       getComputedStyle(document.querySelector("#day-panel-items")).maxWidth !== "none");
+
+    // ── Ticking off sessions (20 days, Final round: 13 sessions) ──
+    const progressNow = () => planProgress(currentPlan, progressTicks, shownPlan.today);
+    const listBoxes = (dayIndex) => [...$("plan-days").children[dayIndex].querySelectorAll("input[type=checkbox]")];
+    const allTaskKeys = progressNow().days.flatMap((d) => d.keys);
+    check("Every prep task has a checkbox in the list view too",
+      $("plan-days").querySelectorAll("input[type=checkbox]").length === allTaskKeys.length, `${allTaskKeys.length} tasks`);
+    check("Starts at '0 of 13 sessions done', empty bar, no streak, no Reset link",
+      $("progress-text").textContent === "0 of 13 sessions done" && $("plan-progress-fill").style.width === "0%" &&
+      $("streak").hidden && $("reset-progress").hidden, $("progress-text").textContent);
+
+    // Tick day 1 in the day panel (Confirm + research).
+    selectDay(0);
+    document.querySelectorAll("#day-panel-items input[type=checkbox]").forEach((box) => box.click());
+    check("Day 1 ticked: '1 of 13 sessions done', ✓ on its chip, 'Day 1 done. Nice work.'",
+      $("progress-text").textContent === "1 of 13 sessions done" && !document.querySelector("#day-chip-0 .chip-check").hidden &&
+      $("progress-moment").textContent === "Day 1 done. Nice work." && !$("reset-progress").hidden,
+      `${$("progress-text").textContent} / ${$("progress-moment").textContent}`);
+    check("The same ticks show in the list view; the ring has started to fill",
+      listBoxes(0).every((box) => box.checked) && parseFloat($("ring-fill").style.strokeDashoffset) < 339);
+    check("Future days don't make a streak (and nothing scolds for days not done yet)",
+      $("streak").hidden && !document.querySelector(".summary").textContent.match(/missed|behind/i));
+    listBoxes(0)[1].click();                                   // untick one
+    check("Unticking takes the day's ✓ away again: '0 of 13'",
+      $("progress-text").textContent === "0 of 13 sessions done" && document.querySelector("#day-chip-0 .chip-check").hidden);
+    listBoxes(0)[1].click();                                   // tick it again
+
+    // Days 2–7 from the list view: the 7th of 13 sessions is halfway.
+    for (let i = 1; i <= 6; i++) listBoxes(i).forEach((box) => box.click());
+    check("Seven of 13 sessions: 'Halfway there.'",
+      $("progress-text").textContent === "7 of 13 sessions done" && $("progress-moment").textContent === "Halfway there.",
+      `${$("progress-text").textContent} / ${$("progress-moment").textContent}`);
+    await wait(3200);
+    check("Messages hide by themselves after about 3 seconds", $("progress-moment").hidden);
+
+    // The rest: all done.
+    for (let i = 7; i <= 12; i++) listBoxes(i).forEach((box) => box.click());
+    check("All 13 done: 'You're ready. Rest well before the big day.', ring and bar full",
+      $("progress-text").textContent === "13 of 13 sessions done" &&
+      $("progress-moment").textContent === "You're ready. Rest well before the big day." &&
+      parseFloat($("ring-fill").style.strokeDashoffset) < 0.01 && $("plan-progress-fill").style.width === "100%");
+    checkContrast("Text contrast is at least 4.5:1 (summary, with progress and a message)", document.querySelector(".summary"));
+
+    // "Change details" with the same company, role and date keeps the ticks…
+    backToForm();
+    submit();
+    await planShown();
+    check("Same company, role and date after 'Change details': the ticks are still there",
+      $("progress-text").textContent === "13 of 13 sessions done" && listBoxes(0).every((box) => box.checked));
+    // …and a different plan starts fresh.
+    backToForm();
+    set("role", "Staff PM");
+    submit();
+    await planShown();
+    check("A different plan (another role) starts fresh: '0 of 13'",
+      $("progress-text").textContent === "0 of 13 sessions done");
+    backToForm();
+    set("role", "Senior PM");
+    submit();
+    await planShown();
+
+    // "Reset progress" (after a confirm, answered "OK" here).
+    const realConfirm = window.confirm;
+    window.confirm = () => true;
+    try { $("reset-progress").click(); } finally { window.confirm = realConfirm; }
+    let storedTicks = "gone";
+    try { storedTicks = localStorage.getItem(progressStorageKey(currentPlan)) === null ? "gone" : "still saved"; } catch {}
+    check("Reset progress: back to '0 of 13', saved ticks removed, focus kept nearby",
+      $("progress-text").textContent === "0 of 13 sessions done" && storedTicks === "gone" &&
+      document.activeElement === $("progress-text") && $("reset-progress").hidden &&
+      $("plan-days").querySelectorAll("input:checked").length === 0, storedTicks);
+
+    // Storage blocked (private mode, strict settings): ticking still works.
+    const realGet = Storage.prototype.getItem;
+    const realSet = Storage.prototype.setItem;
+    Storage.prototype.getItem = () => { throw new Error("blocked"); };
+    Storage.prototype.setItem = () => { throw new Error("blocked"); };
+    try {
+      listBoxes(0).forEach((box) => box.click());
+      check("If the browser blocks storage, ticking still works on the page",
+        $("progress-text").textContent === "1 of 13 sessions done");
+      listBoxes(0).forEach((box) => box.click());
+    } finally {
+      Storage.prototype.getItem = realGet;
+      Storage.prototype.setItem = realSet;
+    }
+
+    // Countdown words for the last two days.
+    const savedPlan = currentPlan;
+    const tomorrowPlan = buildPlan({ interviewDate: addDays(today, 1), company: "Fieldstone", role: "Senior PM" }, now, zone);
+    renderPlan(tomorrowPlan, today);
+    check("1 day left: the countdown says 'Tomorrow!'", countText() === "Tomorrow!", countText());
+    renderPlan(savedPlan, today);
 
     // 6. A normal plan: 5 days away, 2 hours a day, no stage.
     backToForm();
@@ -686,6 +809,7 @@
     check("The form check ran to the end", false, error.message);
   } finally {
     real();
+    clearTestProgress();
   }
 
   // ── Show the results at the top of the page ──

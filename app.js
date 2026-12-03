@@ -265,8 +265,9 @@ function el(tag, className, text) {
 // (right): one day at a time with a strip of day chips, or the whole plan
 // as a list.
 
-let shownPlan = { days: [], today: "" };   // what the day strip and panel are showing
+let shownPlan = { plan: null, days: [], today: "" };   // what the day strip and panel are showing
 let selectedDay = 0;
+let progressTicks = new Set();     // ticked tasks of the plan on screen (progress.js)
 
 // Prep sessions and total prep time, counted from the finished plan. A
 // session is a day with prep tasks (the day before, with only logistics,
@@ -298,7 +299,7 @@ function renderPlan(plan, today) {
   stage.textContent = plan.interviewStage ? TASK_TEXT.interviewStages[plan.interviewStage] : "Stage not chosen";
   stage.className = "stage-badge" + (plan.interviewStage ? "" : " stage-badge--none");
 
-  byId("plan-countdown").textContent = plan.daysLeft === 0 ? "Interview today" : `${daysText(plan.daysLeft)} to go`;
+  renderCountdown(plan, today);
   const { sessions, minutes } = prepTotals(plan);
   byId("plan-sessions").textContent = sessions === 0
     ? "No prep time before your interview"
@@ -319,17 +320,150 @@ function renderPlan(plan, today) {
 
   // The days: the strip and the selected day, plus the full list (hidden
   // until "See full plan as a list").
-  shownPlan = { days: plan.days, today };
+  shownPlan = { plan, days: plan.days, today };
+  progressTicks = loadTicks(plan);               // same company + role + date: earlier ticks come back
   renderStrip();
   const todayIndex = plan.days.findIndex((day) => day.date === today);
   selectDay(todayIndex === -1 ? 0 : todayIndex);   // today, or the first day if the plan starts later
   byId("plan-days").replaceChildren(...plan.days.map((day) => renderDay(day, today)));
   showListView(false);
+  hideMoment();
+  updateProgress(planProgress(plan, progressTicks, today));
 }
 
-// The tasks of one day: time, title and "how" for each.
+// ── Countdown, progress and ticks ──
+
+const PROGRESS_MESSAGES = {
+  dayDone: "Day {n} done. Nice work.",
+  halfway: "Halfway there.",
+  allDone: "You're ready. Rest well before the big day.",
+  reset: "Progress reset.",
+  confirmReset: "Clear the ticks for this plan?",
+};
+const MOMENT_MS = 3000;                          // how long a message stays
+const RING_LENGTH = 339.29;                      // the ring's circumference (2 × π × 54)
+let momentTimer = null;
+
+// The big number: "20" + "days to go", or words on the last two days.
+function renderCountdown(plan, today) {
+  const number = byId("countdown-number");
+  let big = String(plan.daysLeft);
+  let small = "days to go";
+  if (plan.daysLeft === 0) { big = "Interview day ★"; small = ""; }
+  else if (plan.daysLeft === 1) { big = "Tomorrow!"; small = ""; }
+  else {
+    const startsIn = daysBetween(today, plan.planStartDate);
+    if (startsIn > 0) small += ` · prep starts in ${startsIn}`;
+  }
+  number.textContent = big;
+  number.classList.toggle("is-words", plan.daysLeft <= 1);
+
+  // "days to go", and "prep starts in 14" on its own line. Screen readers
+  // hear one sentence: "28 days to go · prep starts in 14".
+  const [main, later] = small.split(" · ");
+  const unit = byId("countdown-unit");
+  unit.replaceChildren(main || "");
+  if (later) unit.append(el("span", "visually-hidden", " · "), el("span", "countdown-later", later));
+}
+
+// Ring, bar, "3 of 13 sessions done", streak, chip ✓s and the reset link.
+function updateProgress(progress) {
+  const { total, done, streak, days } = progress;
+  const fraction = total ? done / total : 0;
+  byId("ring-fill").style.strokeDashoffset = String(RING_LENGTH * (1 - fraction));
+  byId("plan-progress-fill").style.width = `${fraction * 100}%`;
+
+  const text = total
+    ? `${done} of ${total} session${total === 1 ? "" : "s"} done`
+    : "No prep sessions in this plan";
+  byId("progress-text").textContent = text;
+  const bar = byId("plan-progress");
+  bar.setAttribute("aria-valuemax", String(Math.max(total, 1)));
+  bar.setAttribute("aria-valuenow", String(done));
+  bar.setAttribute("aria-valuetext", text);
+
+  const streakLine = byId("streak");
+  streakLine.textContent = streak > 0 ? `🔥 ${streak}-day streak` : "";
+  streakLine.hidden = streak === 0;              // no streak, no message (never a guilt message)
+
+  days.forEach((day) => {
+    const check = byId(`day-chip-${day.index}`)?.querySelector(".chip-check");
+    if (check) check.hidden = !(day.isSession && day.done);
+  });
+  byId("reset-progress").hidden = progressTicks.size === 0;
+}
+
+// A tick or untick, from a checkbox in the day panel or the list view.
+function setTick(key, checked) {
+  const { plan, today } = shownPlan;
+  const before = planProgress(plan, progressTicks, today);
+  if (checked) progressTicks.add(key);
+  else progressTicks.delete(key);
+  saveTicks(plan, progressTicks);
+
+  // The same task can be on screen twice (day panel and list): keep both in step.
+  document.querySelectorAll(`input[data-key="${CSS.escape(key)}"]`).forEach((box) => {
+    box.checked = checked;
+    box.closest(".item").classList.toggle("is-done", checked);
+  });
+
+  const after = planProgress(plan, progressTicks, today);
+  updateProgress(after);
+  if (checked) celebrate(before, after, key);
+}
+
+// Small moments: all done, halfway, or a day finished (most important first).
+function celebrate(before, after, key) {
+  const day = after.days.find((d) => d.keys.includes(key));
+  const half = Math.ceil(after.total / 2);
+  let message = "";
+  if (after.total > 0 && after.done === after.total && before.done < after.total) {
+    message = PROGRESS_MESSAGES.allDone;
+  } else if (after.total >= 2 && before.done < half && after.done >= half) {
+    message = PROGRESS_MESSAGES.halfway;
+  } else if (day && day.done && !before.days[day.index].done) {
+    message = PROGRESS_MESSAGES.dayDone.replace("{n}", String(day.index + 1));
+  }
+  if (!message) return;
+  showMoment(message);
+  const ring = byId("countdown");                // a gentle grow-and-glow, once
+  ring.classList.remove("is-celebrating");
+  void ring.offsetWidth;                         // restart the animation
+  ring.classList.add("is-celebrating");
+}
+
+function showMoment(message) {
+  const moment = byId("progress-moment");
+  moment.textContent = message;
+  moment.hidden = false;
+  clearTimeout(momentTimer);
+  momentTimer = setTimeout(hideMoment, MOMENT_MS);
+}
+function hideMoment() {
+  clearTimeout(momentTimer);
+  byId("progress-moment").hidden = true;
+  byId("progress-moment").textContent = "";
+}
+
+// "Reset progress": clears this plan's ticks (after a quick confirm).
+function resetProgress() {
+  if (!progressTicks.size || !window.confirm(PROGRESS_MESSAGES.confirmReset)) return;
+  const { plan, today } = shownPlan;
+  progressTicks = new Set();
+  saveTicks(plan, progressTicks);
+  document.querySelectorAll("input[data-key]").forEach((box) => {
+    box.checked = false;
+    box.closest(".item").classList.remove("is-done");
+  });
+  updateProgress(planProgress(plan, progressTicks, today));
+  showMoment(PROGRESS_MESSAGES.reset);
+  byId("progress-text").focus();                 // the reset link just hid itself: keep focus nearby
+}
+
+// The tasks of one day: a checkbox (for prep tasks), then time, title and "how".
 function renderItems(day) {
-  return day.items.map((item) => {
+  const keys = dayTaskKeys(day);
+  return day.items.map((item, i) => {
     // Same day: "You're done preparing at … Take a break until …" is one short line.
     if (item.kind === "break") {
       const row = el("li", "item item--break");
@@ -337,9 +471,26 @@ function renderItems(day) {
       return row;
     }
     const row = el("li", "item");
-    row.append(el("p", "item-time", timeSlot(item)));
-    row.append(el("p", "item-title", item.title));
-    row.append(el("p", "item-how", item.how));
+    let body = row;
+    const key = keys[i];
+    if (key) {
+      // A real checkbox, labelled for screen readers with the task's title.
+      const done = progressTicks.has(key);
+      row.classList.add("has-check");
+      row.classList.toggle("is-done", done);
+      const label = el("label", "task-check");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.dataset.key = key;
+      box.checked = done;
+      box.addEventListener("change", () => setTick(key, box.checked));
+      label.append(box, el("span", "visually-hidden", `Done: ${item.title}`));
+      body = el("div", "item-body");
+      row.append(label, body);
+    }
+    body.append(el("p", "item-time", timeSlot(item)));
+    body.append(el("p", "item-title", item.title));
+    body.append(el("p", "item-how", item.how));
     return row;
   });
 }
@@ -395,6 +546,14 @@ function renderStrip() {
     }
     label.append(CHIP_LABELS[day.kind]);
     chip.append(label);
+
+    // A small ✓ when every session that day is done (shown by updateProgress).
+    const check = el("span", "chip-check");
+    check.hidden = true;
+    const mark = el("span", null, "✓");
+    mark.setAttribute("aria-hidden", "true");
+    check.append(mark, el("span", "visually-hidden", ", all done"));
+    chip.append(check);
 
     chip.addEventListener("click", () => selectDay(i));
     chip.addEventListener("keydown", onChipKey);
@@ -838,6 +997,9 @@ byId("download-button").addEventListener("click", () => {
 
 // "Add to Google Calendar"
 byId("google-button").addEventListener("click", addToGoogleCalendar);
+
+// "Reset progress"
+byId("reset-progress").addEventListener("click", resetProgress);
 
 // "Change details": back to the form. The values are still filled in.
 byId("change-button").addEventListener("click", () => showScreen("form"));
